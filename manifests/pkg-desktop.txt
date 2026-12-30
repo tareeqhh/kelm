@@ -1,4 +1,4 @@
-# kelm v1.0-spec — Stage 3, 4 & 5 Login, Session, Compositor, Shell & Toolkit Parity
+# kelm v1.0-spec â€” Stage 3, 4 & 5 Login, Session, Compositor, Shell & Toolkit Parity
 
 # Login, Session & Compositor
 sddm
@@ -27,12 +27,10 @@ desktop-file-utils
 
 # Idle, Lock & Wayland Utilities
 hypridle
-hyprlock
 wl-clipboard
 cliphist
 grim
 slurp
-satty
 hyprpicker
 brightnessctl
 jq
@@ -48,6 +46,5 @@ hicolor-icon-theme
 
 # Fonts (single monospace choice: swap ttf-iosevka for otf-monaspace if preferred)
 inter-font
-ttf-iosevka
 noto-fonts
 noto-fonts-emoji

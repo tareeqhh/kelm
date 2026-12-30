@@ -1,4 +1,4 @@
-# kelm v1.0-spec — Stage 0 & Stage 1 Universal Base & System Services
+# kelm v1.0-spec â€” Stage 0 & Stage 1 Universal Base & System Services
 # Note: util-linux, systemd-timesyncd, and dbus-broker-units are pulled by base.
 
 # Core & Boot
@@ -30,3 +30,7 @@ upower
 power-profiles-daemon
 rtkit
 lm_sensors
+
+# Pass 1 locked additions
+otf-monaspace
+ttf-nerd-fonts-symbols-mono

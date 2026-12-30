@@ -56,3 +56,10 @@ grep -vE '^\s*(#|$)' manifests/pkg-base.txt manifests/pkg-desktop.txt manifests/
 ```
 
 Read **[PLAN.md](PLAN.md)** for the full stage-by-stage build order, required config files, dual-boot rules, and empirical verification commands.
+
+## Specifications & Pass Progress
+
+Start here for the complete locked architecture, token contracts, keybinds, and open build gates:
+
+- **[`specs/INDEX.md`](specs/INDEX.md)** - Master architecture & Pass 1-4 tracker
+- **[`specs/pass-1-foundation.md`](specs/pass-1-foundation.md)** - Pass 1 LOCKED (`#10` Palette & Fonts, `#4` Entry Face, `#5` `hyprland.lua`)

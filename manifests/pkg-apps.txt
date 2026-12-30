@@ -1,4 +1,4 @@
-# kelm v1.0-spec — Stage 6 Lean Terminal-First Userland
+# kelm v1.0-spec â€” Stage 6 Lean Terminal-First Userland
 
 # Terminal & Shell
 kitty
@@ -20,7 +20,6 @@ rsync
 curl
 
 # TUI & GUI File Managers
-yazi
 ffmpegthumbnailer
 poppler
 resvg

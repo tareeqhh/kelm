@@ -1,0 +1,25 @@
+# kelm v1.0-spec — Opt-In Modules (install only what a host actually uses)
+
+# Secret Service (if installed, add pam_gnome_keyring.so to /etc/pam.d/sddm)
+# gnome-keyring
+# libsecret
+
+# GUI Trash, Auto-mount & Android MTP for Thunar
+# udisks2
+# gvfs
+# gvfs-mtp
+# tumbler
+
+# Bluetooth CLI diagnostics (Quickshell uses BlueZ D-Bus directly)
+# bluez-utils
+
+# Extra Wayland / Shell Helpers
+# libnotify
+# hyprsunset
+# qt6-imageformats
+
+# Extra Language Coverage
+# noto-fonts-cjk
+
+# AUR Build Toolchain (install only if an AUR package is strictly needed)
+# base-devel

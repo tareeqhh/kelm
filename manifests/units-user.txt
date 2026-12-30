@@ -1,0 +1,16 @@
+# kelm v1.0-spec — User-Level systemd Units (bound to graphical-session.target via UWSM)
+
+# === ENABLE (systemctl --user enable) ===
+pipewire.service
+pipewire-pulse.service
+wireplumber.service
+hyprpolkitagent.service
+ssh-agent.service
+hypridle.service
+cliphist.service
+kelm-shell.service
+
+# === REQUIREMENT FOR CUSTOM USER UNITS (hypridle, cliphist, kelm-shell) ===
+# [Unit]    PartOf=graphical-session.target
+#           After=graphical-session.target
+# [Install] WantedBy=graphical-session.target

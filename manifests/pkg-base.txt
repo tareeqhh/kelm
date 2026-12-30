@@ -1,0 +1,32 @@
+# kelm v1.0-spec — Stage 0 & Stage 1 Universal Base & System Services
+# Note: util-linux, systemd-timesyncd, and dbus-broker-units are pulled by base.
+
+# Core & Boot
+base
+linux
+linux-firmware
+refind
+e2fsprogs
+dosfstools
+exfatprogs
+
+# Admin & VCS
+sudo
+nano
+git
+openssh
+man-db
+
+# Memory, Maintenance & Networking
+zram-generator
+pacman-contrib
+networkmanager
+wireless-regdb
+ufw
+
+# Hardware & System Backends
+bluez
+upower
+power-profiles-daemon
+rtkit
+lm_sensors

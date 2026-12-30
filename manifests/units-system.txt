@@ -1,0 +1,23 @@
+# kelm v1.0-spec — System-Level systemd Units
+
+# === ENABLE ===
+systemd-timesyncd.service
+NetworkManager.service
+ufw.service
+bluetooth.service
+power-profiles-daemon.service
+sddm.service
+fstrim.timer
+paccache.timer
+
+# === MASK ===
+# NetworkManager-wait-online.service
+
+# === AUTO / D-BUS / GENERATOR MANAGED (do not manually enable) ===
+# systemd-zram-setup@zram0.service   (via /etc/systemd/zram-generator.conf)
+# upower.service                     (D-Bus activated)
+# rtkit-daemon.service               (D-Bus activated)
+# dbus-broker.service                (Arch default)
+
+# === ONE-SHOT ACTIVATION REQUIRED ===
+# sudo ufw default deny incoming && sudo ufw default allow outgoing && sudo ufw enable

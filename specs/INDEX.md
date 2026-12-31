@@ -6,7 +6,7 @@
 | Pass | Spec File | Tag / Commit | Scope | Status |
 |---|---|---|---|---|
 | **Pass 1** | `specs/pass-1-foundation.md` | `v1.1-pass1-spec` (`8769eef`) | Pure obsidian palette, fonts, entry face, modular `hyprland.lua` baseline | **LOCKED** *(wallpaper extractor superseded by Pass 4)* |
-| **Pass 2** | `specs/pass-2-shell-chrome.md` | `v1.2-pass2-spec` (`50846d5`) | Single-process Quickshell runtime, `LazyLoader`, blur rules, Top Bar, Control Center | **LOCKED** *(`kelm:wallpaper` superseded by Pass 4 `skwd-wall-v2`)* |
+| **Pass 2** | `specs/pass-2-shell-core.md` | `v1.2-pass2-spec` (`50846d5`) | Single-process Quickshell runtime, `LazyLoader`, blur rules, Top Bar, Control Center | **LOCKED** *(`kelm:wallpaper` superseded by Pass 4 `skwd-wall-v2`)* |
 | **Pass 3** | `specs/pass-3-interaction.md` | `v1.3-pass3-spec` (`8331b1f`) | `ModalController`, `kelm` launcher, `cliphist`, Notifications, OSD, `PowerView`, `ActionReceipt` | **LOCKED** *(Wallpaper Island Carousel superseded by Pass 4 `skwd-wall-v2`)* |
 | **Pass 4** | `specs/pass-4-unification.md` | `v1.4-pass4-spec` | `kelm-theme` + `matugen`, `skwd-wall-v2-bin` iGPU lock, 6 bundled cursors, `kelm-minimal` rEFInd, 2026 GPU drivers, standalone Bash `install.sh`, `kelm-doctor`, 10-chat build plan | **LOCKED** |
 

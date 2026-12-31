@@ -1,65 +1,34 @@
 # kelm
 
-A minimal, event-driven **Arch Linux + Hyprland (Lua) + UWSM + SDDM + Quickshell** desktop blueprint designed to run from a single Git repository across both low-power iGPU laptops and hybrid Intel/NVIDIA laptops.
+A minimal, event-driven **Arch Linux + Hyprland 0.57+ (Lua) + UWSM + Quickshell 0.3.2+ + greetd** desktop environment designed to deploy cleanly from a single standalone installer across both low-power AMD iGPU laptops and hybrid Intel/NVIDIA laptops.
 
-> **Status:** Spec Frozen (`v1.0-spec`) — Architecture, package boundaries, and service ownership are locked before implementation.
+> **Spec Status:** All 4 design passes **LOCKED** (`v1.4-pass4-spec`).
+> **Build Governance:** Every implementation chat must follow [`specs/BUILD_PROTOCOL.md`](specs/BUILD_PROTOCOL.md) and [`specs/BUILD_STATE.md`](specs/BUILD_STATE.md).
 
-## Core Philosophy
+## Core Architecture (`v1.4-pass4-spec`)
 
-- **Single-process desktop shell:** One `quickshell` instance replaces separate bar, wallpaper, launcher, notification, OSD, control-center, and power-menu daemons.
-- **Zero-polling by default:** System state comes from native D-Bus/Wayland event signals (`Hyprland`, `Pipewire`, `UPower`, `Mpris`, `Bluetooth`, `Networking`, `SystemTray`, `Notifications`). Non-event stats update coarsely only while a drawer is visible.
-- **Proper systemd session ownership:** `SDDM` launches `hyprland-uwsm.desktop`; `UWSM` owns `graphical-session.target`; launcher entries spawn via `uwsm app --` so restarting the shell never kills open apps.
-- **Dual-host separation:** Shared desktop manifests stay universal; GPU drivers, microcode, audio firmware, and DRM device ordering live strictly in per-host manifests (`host-amd` vs `host-hybrid`).
-- **Fixed dark obsidian aesthetic:** Dark-only design tokens, zero background blur, no dynamic wallpaper-color daemons, and toolkit parity across Hyprland, Quickshell, GTK, and Qt6.
-
-## Locked Stack Decisions (`v1.0`)
-
-| Layer | Locked Choice | Why |
+| Layer | Locked Choice | Notes |
 | :--- | :--- | :--- |
-| **Bootloader** | `rEFInd` | Clean Windows 11 dual-boot without GRUB clutter |
-| **Login Manager** | `SDDM` -> `hyprland-uwsm.desktop` | Clean graphical login feeding directly into UWSM session management |
-| **Session Manager** | `UWSM` | Native `systemd` lifecycle, env splitting, and app cgroup isolation |
-| **Compositor** | `Hyprland 0.57+` (`hyprland.lua`) | Pure Lua config, zero blur, damped animations |
-| **Idle & Lock** | `hypridle` + `hyprlock` | Reliable `before_sleep_cmd` + `lock_cmd` lid-close locking |
-| **Desktop Shell & Wallpaper** | `Quickshell 0.3.2+` | Single-process UI + native wallpaper layer (zero extra wallpaper daemon) |
-| **Qt6 Theming** | `qt6ct` | Official Arch Extra repo; avoids AUR ABI breakage |
-| **File Managers** | `yazi` (TUI) + `thunar` (GUI, no daemon) | Fast terminal-first workflow with lightweight GUI fallback |
-| **SSH Agent** | `openssh` (`ssh-agent.service`) | Single agent; no `gcr` conflict |
-| **Swap** | `zram-generator` (`lz4`) + `zswap.enabled=0` | Predictable compressed RAM swap on 8 GB and 16 GB hosts |
+| **Bootloader** | `rEFInd` (`assets/refind/kelm-minimal/`) | Inverted `#000000` bg + crisp white icons (`os_arch`, `os_win`, `func_*`) |
+| **Login & Lock** | `greetd` + Unified Quickshell (`kelm:lock`) | Always-on live 4-edge blur wave; SDDM is strictly interim-only during Chats 1–7 and excluded from `install.sh` |
+| **Session Manager** | `UWSM` | Owns `graphical-session.target`; launcher spawns via `uwsm-app --`; logout via `uwsm stop` |
+| **Compositor** | `Hyprland 0.57+` (`hyprland.lua` + `lua/*.lua`) | Pure Lua config, `rounding = 0` windows, `1px` borders, live in-session blur toggle (`BlurController`) |
+| **Desktop Shell** | `Quickshell 0.3.2+` (`kelm-shell.service`) | Single process (`orbit` + `single` bars, Control Center, `kelm` launcher, `cliphist`, Notifications, OSD, `PowerView`) |
+| **Wallpaper & Accent** | `skwd-wall-v2-bin` (`skwd-walld.service`) + `matugen` | Slices GPU picker pinned to iGPU on Host B + one-shot CPU `matugen` (`kelm-theme` atomic state + rollback) |
+| **Theme Palette** | Pure Neutral Obsidian (`#0C0C0C`..`#2C2C2C`) | 5 opaque surfaces never mutated; static presets + custom hex (`Super+Shift+T`) + wallpaper-driven accent |
+| **Fonts & Cursors** | `Inter`, `Monaspace Neon`, `Waycat.ttf`, `lucide-font` | 6 offline cursors (5 bundled `.tar.xz`: `Lumen` + 4 `Bibata` variants + system `adwaita-cursors`) |
+| **Deployment** | Pure-Bash standalone copy-installer (`install.sh`) | Zero interactive prompts, `jq` SHA256 ledger, passive sysfs hardware detection (`Host A` AMD / `Host B` Hybrid) |
 
-## Repository Layout
+## Specifications & Governance
 
-```text
-kelm/
-├── README.md                  # Project overview and locked decisions
-├── PLAN.md                    # Complete Stage 0-7 dependency-ordered build timeline
-├── .gitattributes             # Enforces LF line endings across Windows/Linux
-└── manifests/
-    ├── pkg-base.txt           # Stage 0-1 universal base, hygiene, and system daemons
-    ├── pkg-desktop.txt        # Stage 3-5 SDDM, UWSM, Hyprland, PipeWire, portals, Quickshell, fonts
-    ├── pkg-apps.txt           # Stage 6 terminal-first daily userland
-    ├── pkg-optional.txt       # Opt-in modules (keyring, GVFS/MTP, CJK fonts, AUR toolchain)
-    ├── host-amd.txt           # Host Profile A: AMD iGPU drivers & microcode
-    ├── host-hybrid.txt        # Host Profile B: Intel iGPU + NVIDIA RTX offload drivers & microcode
-    ├── units-system.txt       # Exact system-level systemd services, timers, and masks
-    └── units-user.txt         # Exact user-level systemd services bound to graphical-session.target
-```
+- **[`specs/INDEX.md`](specs/INDEX.md)** — Master specification index, hardware contract, and build gates
+- **[`specs/pass-1-foundation.md`](specs/pass-1-foundation.md)** — Piece `#10` palette/fonts, `#4` entry face, `#5` `hyprland.lua`
+- **[`specs/pass-2-shell-core.md`](specs/pass-2-shell-core.md)** — Piece `#6` Top Bar/Island, `#7` Control Center, blur & runtime invariants
+- **[`specs/pass-3-interaction.md`](specs/pass-3-interaction.md)** — Piece `#8` `kelm` launcher/clipboard, `#9` Notifications/OSD/`PowerView`/`ActionReceipt`
+- **[`specs/pass-4-unification.md`](specs/pass-4-unification.md)** — Final unification (supersedes Passes 1–3 on any conflict): `kelm-theme`, `skwd-wall-v2-bin`, `greetd`, `D3cold` fixes, manifests, and `install.sh`
+- **[`specs/BUILD_PROTOCOL.md`](specs/BUILD_PROTOCOL.md)** — Non-negotiable build rules, chat route (`Pre-Build 0` -> `Chat 9`), and handoff format
+- **[`specs/BUILD_STATE.md`](specs/BUILD_STATE.md)** — Live phase completion ledger and build-gate status
 
-## How to Use These Manifests on Arch Linux
+## Manifests (`manifests/`)
 
-Every manifest strips comments cleanly with `grep`:
-
-```bash
-# Example: install universal base + desktop + AMD host packages
-grep -vE '^\s*(#|$)' manifests/pkg-base.txt manifests/pkg-desktop.txt manifests/host-amd.txt \
-  | sudo pacman -S --needed -
-```
-
-Read **[PLAN.md](PLAN.md)** for the full stage-by-stage build order, required config files, dual-boot rules, and empirical verification commands.
-
-## Specifications & Pass Progress
-
-Start here for the complete locked architecture, token contracts, keybinds, and open build gates:
-
-- **[`specs/INDEX.md`](specs/INDEX.md)** - Master architecture & Pass 1-4 tracker
-- **[`specs/pass-1-foundation.md`](specs/pass-1-foundation.md)** - Pass 1 LOCKED (`#10` Palette & Fonts, `#4` Entry Face, `#5` `hyprland.lua`)
+Package and systemd unit manifests are split by role (`pkg-common.txt`, `pkg-aur.txt`, per-host GPU/firmware manifests, optional hybrid gaming packages, and system/user systemd units) and consumed directly by `install.sh` and `kelm-doctor`.

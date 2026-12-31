@@ -1,42 +1,21 @@
-# `kelm` - Specifications Index
+# kelm — Architecture & Specification Index
 
-> Single entry point for the `kelm` desktop architecture, locked design decisions, open build gates, and pass-by-pass progress.
-> Baseline tag: `v1.0-spec` | Current lock: **Pass 3 (`v1.3-pass3-spec`)**
+**Repository:** `tareeqhh/kelm` (`D:\Projects\kelM`)
+**Specification Status:** **ALL 4 DESIGN PASSES LOCKED** (`v1.4-pass4-spec`) — Ready for Pre-Build 0 & Phase 1 Implementation
 
-## System Baseline
+| Pass | Spec File | Tag / Commit | Scope | Status |
+|---|---|---|---|---|
+| **Pass 1** | `specs/pass-1-foundation.md` | `v1.1-pass1-spec` (`8769eef`) | Pure obsidian palette, fonts, entry face, modular `hyprland.lua` baseline | **LOCKED** *(wallpaper extractor superseded by Pass 4)* |
+| **Pass 2** | `specs/pass-2-shell-chrome.md` | `v1.2-pass2-spec` (`50846d5`) | Single-process Quickshell runtime, `LazyLoader`, blur rules, Top Bar, Control Center | **LOCKED** *(`kelm:wallpaper` superseded by Pass 4 `skwd-wall-v2`)* |
+| **Pass 3** | `specs/pass-3-interaction.md` | `v1.3-pass3-spec` (`8331b1f`) | `ModalController`, `kelm` launcher, `cliphist`, Notifications, OSD, `PowerView`, `ActionReceipt` | **LOCKED** *(Wallpaper Island Carousel superseded by Pass 4 `skwd-wall-v2`)* |
+| **Pass 4** | `specs/pass-4-unification.md` | `v1.4-pass4-spec` | `kelm-theme` + `matugen`, `skwd-wall-v2-bin` iGPU lock, 6 bundled cursors, `kelm-minimal` rEFInd, 2026 GPU drivers, standalone Bash `install.sh`, `kelm-doctor`, 10-chat build plan | **LOCKED** |
 
-- **OS & Boot:** Minimal Arch Linux, `rEFInd`, `UWSM` session management
-- **Compositor:** Hyprland `0.57+` (pure modular `hyprland.lua`; legacy `.conf` removed)
-- **Shell & UI:** Quickshell `0.3.2+` (single-process shell + native wallpaper layer), `qt6ct`, `adw-gtk-theme`, Lumen Cursors
-- **Visual Direction:** Pure Neutral Obsidian (`#0C0C0C` -> `#2C2C2C`), sharp `0px` window corners + `1px` borders on tiled windows, rounded borderless obsidian shell chrome (`1px #303030` outer edge only when blur is OFF), fast damped motion (`100-180ms`, zero bounce), live blur + animations across all hosts with one session blur toggle (lock/login blur always on)
-
-## Hardware Targets & Future Auto-Detect Installer Contract
-
-`kelm` targets multiple hardware combinations from one repo without installing conflicting host files onto a device:
-
-| Reference Host | Hardware | Notes |
-|---|---|---|
-| **Host A** | AMD A6-9225 dual-core (amdgpu), 8 GB RAM, 1366x768, SATA SSD | 6-bit LCD contrast safety (`scale = 1`), zero idle redraw overhead |
-| **Host B** | Intel i5-13420H + NVIDIA RTX 3050 hybrid, 16 GB RAM, 1080p, NVMe SSD | Intel iGPU compositor (`AQ_DRM_DEVICES`), RTX 3050 must sleep in `D3cold` |
-
-- **Per-machine install layout:** Only **one** `~/.config/hypr/lua/host.lua` is installed per machine - never unused host configs.
-- **Installer (built last, after all passes are proven):** A one-line auto-detect script reads CPU vendor, GPU(s), hybrid topology, and laptop chassis, then installs only the matching packages, udev GPU symlinks, `~/.config/uwsm/env-hyprland`, and `lua/host.lua`.
-
-## Pass Progress (10 Pieces across 4 Passes)
-
-| Pass | Scope | Status | Spec File |
-|---|---|---|---|
-| **Pass 1** | `#10` Obsidian Palette & Typography, `#4` Entry Face (SDDM -> QS Lock/Login), `#5` `hyprland.lua` Core | **LOCKED** | [`pass-1-foundation.md`](./pass-1-foundation.md) |
-| **Pass 2** | `#6` Top Bar / Morphing Island (`orbit` + `single`) & Native Wallpaper, `#7` Control Center & Quick Settings | **LOCKED** | [`pass-2-shell-core.md`](./pass-2-shell-core.md) |
-| **Pass 3** | `#8` Unified `kelm` Launcher, Clipboard & Modes, `#9` Notifications, OSD Pill, Power Menu & Action Receipt | **LOCKED** | [`pass-3-interaction.md`](./pass-3-interaction.md) |
-| **Pass 4** | Pending (+ Final Auto-Detect Installer) | Planned | `pass-4-*.md` |
-
-## Active Build Gates (Do Not Skip Before Coding)
-
-| Gate ID | Location | Action Required |
-|---|---|---|
-| `CLOCK_STYLE_GATE` | Pass 1 - Piece `#4` | Hunt standout lock/login clock styles and fonts from `r/unixporn` and GitHub before writing `OdometerClock.qml` |
-| `HYPRLAND_057_VERIFY` | Pass 1 (`#5`), Pass 2 (`#6`, `#7`) & Pass 3 (`#8`, `#9`) | Verify exact 0.57 Lua keys on first live boot (`debug.vfr` vs `misc.vfr`, `background_color` literal, `tap_to_click`, docked lid disable, Host B HDMI/D3cold wiring, named window/layer rule `set_enabled` IPC, `xray = true` on `kelm:bar`/`kelm:popup`, `GameMode` batch syntax, `systemd-inhibit` vs `hypridle`, `WlrKeyboardFocus.Exclusive` vs `OnDemand` + `~400ms` passive-`cleared` grace, `sendshortcut` vs `wtype` for Clipboard `Ctrl+Shift+V`, fullscreen direct-scanout safety with `kelm:osd` unmapped/suppressed) |
-| `QUICKSHELL_032_VERIFY` | Pass 2 (`#6`, `#7`) & Pass 3 (`#8`, `#9`) | Verify `Shape.CurveRenderer` on Arch Qt6/Quickshell 0.3.2, `HyprlandFocusGrab` + `TextInput` focus settle, `QsWindow.updatesEnabled = false` hotplug safety on `kelm:wallpaper`, `lsof -p $(pidof quickshell) /dev/nvidia*` returning zero handles on Host B, `notify-send -r` / Chromium `#1398` replacement SIGSEGV test, `Notification.expireTimeout` units, `DesktopEntry.id` resolution & `uwsm-app` daemon RAM / `-T` / `workingDirectory`, `wl-clipboard` `CLIPBOARD_STATE=sensitive`, and Bluetooth `120%` volume readback vs `wpctl -l 1.2` |
-| `BAR_STYLES_EXTENSIBLE` | Pass 2 (`#6`) & Pass 3 (`#8`) | Keep bar-style loader pluggable via `kelm` -> `bar` submenu schematic ghost previews (`orbit`, `single`, and future styles) without refactoring core services |
-| `LAUNCHER_UI_MERGE_GATE` | Pass 3 - Piece `#8` | Clone and inspect reference launcher repo during build phase to finalize auto-search provider rows (`Search in apps`, `Search Home`, `Search the web`) and row spacing inside the single unified obsidian surface |
+## Open Implementation Gates (Resolved During Respective Build Chats)
+1. `LUMEN_RELEASE_GATE` -> **Pre-Build 0** (static idle cursor optimization + 5 stripped cursor `.tar.xz` bundles)
+2. `REFIND_THEME_SLOT` -> **Pre-Build 0 / Chat 9** (inverted `#000000` + sharp white `kelm-minimal` asset build)
+3. `HYPRLAND_057_VERIFY` -> **Chat 1** (`hyprland.lua` syntax, live border IPC command, startup bind check)
+4. `HOSTB_D3COLD_SUSPEND_GATE` -> **Chat 1** (Acer ALG `nvidia-open >= 620.85.02` RTD3 `D3cold` + `s2idle` suspend/resume test; fallback to `nvidia-580xx-dkms` only on GSP `Xid 120` failure)
+5. `QUICKSHELL_032_VERIFY` -> **Chat 2** (`FileView` + `JsonAdapter` + `IpcHandler` reload with `Quickshell.watchFiles = false`)
+6. `BAR_STYLES_EXTENSIBLE` & `CLOCK_STYLE_GATE` -> **Chat 3** (Top Bar layout + clock typography check)
+7. `LAUNCHER_UI_MERGE_GATE` -> **Chat 5** (reference launcher UI inspection & merge)
+8. `WALLPAPER_THEME_GATE` -> **Chat 6** (`skwd-wall-v2-bin` Host B `VK_DRIVER_FILES` D3cold test + `matugen` fixed-obsidian template verification)

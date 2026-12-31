@@ -1,0 +1,67 @@
+# Core Boot, Firmware, Audio & Security
+linux-firmware
+refind
+pipewire
+pipewire-pulse
+pipewire-alsa
+wireplumber
+rtkit
+upower
+networkmanager
+bluez
+bluez-utils
+polkit
+hyprpolkitagent
+gnome-keyring
+
+# Wayland Compositor, Session & Login
+hyprland
+uwsm
+hypridle
+hyprsunset
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+greetd
+
+# Quickshell & UI Toolkits
+quickshell
+qt6-wayland
+qt6-svg
+qt6ct
+adw-gtk-theme
+adwaita-cursors
+gsettings-desktop-schemas
+
+# Clipboard, Screenshot, Utilities & Diagnostics
+cliphist
+wl-clipboard
+grim
+slurp
+brightnessctl
+libnotify
+libva
+libva-utils
+lsof
+jq
+rsync
+ufw
+zram-generator
+
+# Fonts
+inter-font
+otf-monaspace
+ttf-nerd-fonts-symbols-mono
+
+# Terminal, Shell & Userland Apps
+kitty
+fish
+starship
+btop
+fastfetch
+zathura
+zathura-pdf-mupdf
+mpv
+firefox
+thunar
+gvfs
+matugen

@@ -1,0 +1,11 @@
+intel-ucode
+mesa
+vulkan-intel
+intel-media-driver
+nvidia-open
+nvidia-utils
+nvidia-prime
+power-profiles-daemon
+# Conditional (installed only if sof-audio-pci-* driver detected):
+# sof-firmware
+# alsa-ucm-conf

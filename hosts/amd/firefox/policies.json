@@ -1,0 +1,22 @@
+{
+  "policies": {
+    "Preferences": {
+      "widget.gtk.libadwaita-colors.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "widget.use-xdg-desktop-portal.file-picker": {
+        "Value": 1,
+        "Status": "default"
+      },
+      "media.av1.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "media.mediasource.vp9.enabled": {
+        "Value": false,
+        "Status": "default"
+      }
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "name": "kelm-obsidian",
+  "immutable": {
+    "surface": {
+      "void": "#0C0C0C",
+      "base": "#141414",
+      "card": "#1C1C1C",
+      "popup": "#242424",
+      "hover": "#2C2C2C"
+    },
+    "border": {
+      "subtle": "#303030",
+      "default": "#404040",
+      "strong": "#707070"
+    },
+    "text": {
+      "primary": "#ECECEC",
+      "secondary": "#C4C4C4",
+      "muted": "#A0A0A0",
+      "disabled": "#6C6C6C"
+    },
+    "semantic": {
+      "ok": "#4CCCA4",
+      "warn": "#E8AC4C",
+      "danger": "#F07070",
+      "info": "#6CB4EC"
+    },
+    "ansi": {
+      "color0": "#1C1C1C",
+      "color1": "#F07070",
+      "color2": "#4CCCA4",
+      "color3": "#E8AC4C",
+      "color4": "#6CB4EC",
+      "color5": "#B898F0",
+      "color6": "#6FC4C8",
+      "color7": "#C4C4C4",
+      "color8": "#6C6C6C",
+      "color9": "#F68E8E",
+      "color10": "#6AD8B6",
+      "color11": "#F0C070",
+      "color12": "#8CC6F4",
+      "color13": "#CCB4F6",
+      "color14": "#8CD6DA",
+      "color15": "#ECECEC"
+    }
+  },
+  "typography": {
+    "sans": "Inter",
+    "mono": "Monaspace Neon",
+    "symbols": "Symbols Nerd Font Mono",
+    "waycat": "Waycat",
+    "icons": "lucide",
+    "size_768p_px": 13,
+    "size_1080p_px": 14
+  },
+  "motion": {
+    "micro_ms": 100,
+    "close_ms": 120,
+    "fast_ms": 140,
+    "pop_ms": 165,
+    "move_ms": 175
+  },
+  "default_preset": "silver",
+  "presets": {
+    "silver": {
+      "primary": "#D4D4D8",
+      "muted": "#2E2E32",
+      "on": "#0C0C0C"
+    },
+    "ice": {
+      "primary": "#80A8F8"
+    },
+    "lime": {
+      "primary": "#B4D45C"
+    },
+    "brass": {
+      "primary": "#C9A86A"
+    },
+    "teal": {
+      "primary": "#6FA8B8"
+    },
+    "violet": {
+      "primary": "#A78BFA"
+    }
+  }
+}

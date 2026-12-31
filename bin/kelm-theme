@@ -1,0 +1,729 @@
+#!/usr/bin/env bash
+# kelm-theme — One-shot atomic Pure Neutral Obsidian theme engine (zero daemon)
+# Usage:
+#   kelm-theme apply <preset|#RRGGBB>
+#   kelm-theme preset <name>
+#   kelm-theme hex <#RRGGBB>
+#   kelm-theme wallpaper <image-path>
+#   kelm-theme rollback
+#   kelm-theme status
+#   kelm-theme list
+#   sudo kelm-theme sync-greeter [user]
+
+set -euo pipefail
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+THEME_SHARE="${KELM_THEME_SHARE:-$DATA_HOME/kelm/theme}"
+TOKENS_FILE="$THEME_SHARE/theme.tokens.json"
+TEMPLATES_DIR="$THEME_SHARE/templates"
+
+STATE_DIR="$STATE_HOME/kelm"
+GEN_ROOT="$STATE_DIR/gen"
+CURRENT_LINK="$STATE_DIR/generated"
+PREV_LINK="$STATE_DIR/previous"
+LOCK_FILE="$STATE_DIR/.theme.lock"
+
+# Canonical immutable obsidian surfaces (verified before every atomic flip)
+readonly OBS_VOID="#0C0C0C"
+readonly OBS_BASE="#141414"
+readonly OBS_CARD="#1C1C1C"
+readonly OBS_POPUP="#242424"
+readonly OBS_HOVER="#2C2C2C"
+
+die() {
+    printf 'kelm-theme: error: %s\n' "$*" >&2
+    exit 1
+}
+
+warn() {
+    printf 'kelm-theme: warn: %s\n' "$*" >&2
+}
+
+need_cmd() {
+    command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+usage() {
+    cat <<'USAGE'
+kelm-theme — Atomic Pure Neutral Obsidian theme engine
+
+Commands:
+  apply <preset|#RRGGBB>      Apply named preset or custom hex accent
+  preset <name>               Apply named preset from theme.tokens.json
+  hex <#RRGGBB>               Apply custom 6-digit hex accent
+  wallpaper <image-path>      Extract accent via matugen (--source-color-index 0) + OKLCH clamp
+  rollback                    Atomically revert to previous generation and reload live targets
+  status                      Show current/previous generation and active accent
+  list                        List configured static presets
+  sync-greeter [user]         Root helper: copy 0644 theme.json (+ wallpaper) to /var/cache/kelm-greeter/
+USAGE
+}
+
+normalize_hex() {
+    local raw="${1#\#}"
+    [[ "$raw" =~ ^[0-9A-Fa-f]{6}$ ]] || die "invalid 6-digit hex color: $1"
+    printf '#%s\n' "${raw^^}"
+}
+
+hex_to_rgb_semicolon() {
+    local h="${1#\#}"
+    printf '%d;%d;%d\n' "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"
+}
+
+# Pure awk color math (zero Python):
+# - derive_muted <#RRGGBB> -> 15% accent composited over #1C1C1C (surface.card)
+# - derive_on <#RRGGBB> -> WCAG contrast pick (#0C0C0C vs #ECECEC)
+# - clamp_oklch <#RRGGBB> -> clamp L in [0.72, 0.78], C <= 0.12
+derive_muted() {
+    local h="${1#\#}"
+    awk -v r="$((16#${h:0:2}))" -v g="$((16#${h:2:2}))" -v b="$((16#${h:4:2}))" '
+        BEGIN {
+            a = 0.15; base = 28;
+            mr = int(r * a + base * (1.0 - a) + 0.5);
+            mg = int(g * a + base * (1.0 - a) + 0.5);
+            mb = int(b * a + base * (1.0 - a) + 0.5);
+            if (mr < 0) mr = 0; if (mr > 255) mr = 255;
+            if (mg < 0) mg = 0; if (mg > 255) mg = 255;
+            if (mb < 0) mb = 0; if (mb > 255) mb = 255;
+            printf "#%02X%02X%02X\n", mr, mg, mb;
+        }
+    '
+}
+
+derive_on() {
+    local h="${1#\#}"
+    awk -v r="$((16#${h:0:2}))" -v g="$((16#${h:2:2}))" -v b="$((16#${h:4:2}))" '
+        function lin(c) {
+            c /= 255.0;
+            return (c <= 0.04045) ? (c / 12.92) : (((c + 0.055) / 1.055) ^ 2.4);
+        }
+        BEGIN {
+            Y = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+            # Contrast vs #0C0C0C (Y=0.00368) vs #ECECEC (Y=0.8388)
+            c_dark = (Y + 0.05) / (0.00368 + 0.05);
+            c_light = (0.8388 + 0.05) / (Y + 0.05);
+            print (c_dark >= c_light) ? "#0C0C0C" : "#ECECEC";
+        }
+    '
+}
+
+clamp_oklch() {
+    local h="${1#\#}"
+    awk -v r="$((16#${h:0:2}))" -v g="$((16#${h:2:2}))" -v b="$((16#${h:4:2}))" '
+        function s2l(c) {
+            c /= 255.0;
+            return (c <= 0.04045) ? (c / 12.92) : (((c + 0.055) / 1.055) ^ 2.4);
+        }
+        function l2s(c) {
+            if (c <= 0.0) return 0;
+            if (c >= 1.0) return 255;
+            v = (c <= 0.0031308) ? (12.92 * c) : (1.055 * (c ^ (1.0 / 2.4)) - 0.055);
+            i = int(v * 255.0 + 0.5);
+            return (i < 0) ? 0 : ((i > 255) ? 255 : i);
+        }
+        function cbrt(x) {
+            return (x < 0) ? -((-x) ^ (1.0 / 3.0)) : (x ^ (1.0 / 3.0));
+        }
+        BEGIN {
+            lr = s2l(r); lg = s2l(g); lb = s2l(b);
+            l = cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+            m = cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+            s = cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+
+            L = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+            a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+            bk = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+
+            C = sqrt(a * a + bk * bk);
+            H = atan2(bk, a);
+
+            if (L < 0.72) L = 0.72;
+            if (L > 0.78) L = 0.78;
+            if (C > 0.12) C = 0.12;
+
+            a2 = C * cos(H);
+            b2 = C * sin(H);
+
+            l2 = L + 0.3963377774 * a2 + 0.2158037573 * b2;
+            m2 = L - 0.1055613458 * a2 - 0.0638541728 * b2;
+            s2 = L - 0.0894841775 * a2 - 1.2914855480 * b2;
+
+            l3 = l2 * l2 * l2;
+            m3 = m2 * m2 * m2;
+            s3 = s2 * s2 * s2;
+
+            or_ = +4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3;
+            og_ = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3;
+            ob_ = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3;
+
+            printf "#%02X%02X%02X\n", l2s(or_), l2s(og_), l2s(ob_);
+        }
+    '
+}
+
+atomic_copy_file() {
+    local src="$1"
+    local dst="$2"
+    local mode="${3:-0644}"
+    local dir tmp
+    dir="$(dirname "$dst")"
+    mkdir -p "$dir"
+    tmp="$(mktemp "$dir/.kelm-tmp.XXXXXX")"
+    cp "$src" "$tmp"
+    chmod "$mode" "$tmp"
+    sync "$tmp" 2>/dev/null || true
+    mv -f "$tmp" "$dst"
+}
+
+write_qt6ct_conf() {
+    local scheme_abs="$1"
+    local qt_dir="$CONFIG_HOME/qt6ct"
+    local qt_conf="$qt_dir/qt6ct.conf"
+    local tmp
+    mkdir -p "$qt_dir"
+    tmp="$(mktemp "$qt_dir/.qt6ct.conf.XXXXXX")"
+    cat > "$tmp" <<QTCONF
+[Appearance]
+color_scheme_path=$scheme_abs
+custom_palette=true
+icon_theme=Adwaita
+standard_dialogs=xdgdesktopportal
+style=Fusion
+
+[Fonts]
+fixed="Monaspace Neon,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+general="Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+
+[Interface]
+activate_item_on_single_click=1
+buttonbox_layout=0
+cursor_flash_time=0
+dialog_buttons_have_icons=0
+double_click_interval=400
+gui_effects=@Invalid()
+keyboard_scheme=2
+menus_have_icons=true
+show_shortcuts_in_context_menus=true
+stylesheets=@Invalid()
+toolbutton_style=4
+underline_shortcut=1
+wheel_scroll_lines=3
+
+[Troubleshooting]
+force_raster_widgets=0
+ignored_applications=@Invalid()
+QTCONF
+    chmod 0644 "$tmp"
+    sync "$tmp" 2>/dev/null || true
+    mv -f "$tmp" "$qt_conf"
+}
+
+sync_user_real_files() {
+    local gen_dir="$1"
+    # Qt6ct: atomic real-file write with expanded absolute path (never symlink)
+    write_qt6ct_conf "$CURRENT_LINK/kelm.conf"
+    # GTK3/GTK4: atomic real-file write of @define-color CSS (zero wildcard rules)
+    atomic_copy_file "$gen_dir/gtk3.css" "$CONFIG_HOME/gtk-3.0/gtk.css" 0644
+    atomic_copy_file "$gen_dir/gtk4.css" "$CONFIG_HOME/gtk-4.0/gtk.css" 0644
+    # btop theme: atomic real-file copy into ~/.config/btop/themes/kelm.theme
+    atomic_copy_file "$gen_dir/kelm.theme" "$CONFIG_HOME/btop/themes/kelm.theme" 0644
+    # Kitty theme: atomic real-file copy for relative globinclude kitty-theme.conf
+    atomic_copy_file "$gen_dir/kitty-theme.conf" "$CONFIG_HOME/kitty/kitty-theme.conf" 0644
+}
+
+ensure_gtk_dark_gsettings() {
+    command -v gsettings >/dev/null 2>&1 || return 0
+    local cur_theme cur_scheme cur_cursor
+    cur_theme="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)"
+    cur_scheme="$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)"
+    cur_cursor="$(gsettings get org.gnome.desktop.interface cursor-theme 2>/dev/null || true)"
+    # Never flip to light mode (prevents white flash)
+    if [[ "$cur_theme" != "'adw-gtk3-dark'" ]]; then
+        gsettings set org.gnome.desktop.interface gtk-theme 'adw-gtk3-dark' 2>/dev/null || true
+    fi
+    if [[ "$cur_scheme" != "'prefer-dark'" ]]; then
+        gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' 2>/dev/null || true
+    fi
+    if [[ -z "$cur_cursor" || "$cur_cursor" == "'Adwaita'" ]]; then
+        gsettings set org.gnome.desktop.interface cursor-theme 'Lumen' 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface cursor-size 24 2>/dev/null || true
+    fi
+}
+
+reload_live_targets() {
+    local theme_json="$1"
+    local accent_primary_strip
+    accent_primary_strip="$(jq -r '.accent_primary | ltrimstr("#")' "$theme_json")"
+
+    # 1. Hyprland 0.57+: live IPC border update ONLY (never full compositor config reload)
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]] && command -v hyprctl >/dev/null 2>&1; then
+        local lua_stmt
+        lua_stmt="hl.config({ general = { col = { active_border = \"rgb(${accent_primary_strip})\", inactive_border = \"rgb(404040)\" } }, group = { col = { border_active = \"rgb(${accent_primary_strip})\", border_inactive = \"rgb(404040)\", border_locked_active = \"rgb(707070)\", border_locked_inactive = \"rgb(303030)\" } }, misc = { background_color = \"rgb(0C0C0C)\" } })"
+        hyprctl eval "$lua_stmt" >/dev/null 2>&1 || warn "hyprctl eval border update skipped"
+    fi
+
+    # 2. Quickshell: IPC reload (tolerates shell not running)
+    if command -v qs >/dev/null 2>&1; then
+        qs -c kelm ipc call theme reload >/dev/null 2>&1 || true
+    fi
+
+    # 3. Kitty: live color reload via SIGUSR1
+    pkill -USR1 -x kitty 2>/dev/null || true
+
+    # 4. btop: optional live config/theme reload via SIGUSR2
+    pkill -USR2 -x btop 2>/dev/null || true
+
+    # 5. GTK gsettings dark invariant (no light flip)
+    ensure_gtk_dark_gsettings
+}
+
+validate_stage() {
+    local stage="$1"
+    local required=(
+        theme.json
+        theme.lua
+        kitty-theme.conf
+        kelm-colors.fish
+        starship.toml
+        fastfetch.jsonc
+        kelm.theme
+        zathura-theme
+        gtk3.css
+        gtk4.css
+        kelm.conf
+    )
+    local f
+    for f in "${required[@]}"; do
+        [[ -s "$stage/$f" ]] || die "validation failed: missing or empty $f"
+    done
+
+    jq -e . "$stage/theme.json" >/dev/null 2>&1 || die "validation failed: invalid theme.json"
+
+    # Strict immutable obsidian surface invariant check
+    local v b c p h
+    v="$(jq -r '.surface_void' "$stage/theme.json")"
+    b="$(jq -r '.surface_base' "$stage/theme.json")"
+    c="$(jq -r '.surface_card' "$stage/theme.json")"
+    p="$(jq -r '.surface_popup' "$stage/theme.json")"
+    h="$(jq -r '.surface_hover' "$stage/theme.json")"
+    if [[ "$v" != "$OBS_VOID" || "$b" != "$OBS_BASE" || "$c" != "$OBS_CARD" || "$p" != "$OBS_POPUP" || "$h" != "$OBS_HOVER" ]]; then
+        die "validation failed: immutable obsidian surface mutation detected ($v $b $c $p $h)"
+    fi
+}
+
+prune_old_generations() {
+    local keep_cur="" keep_prev=""
+    if [[ -L "$CURRENT_LINK" ]]; then
+        keep_cur="$(basename "$(readlink "$CURRENT_LINK")")"
+    fi
+    if [[ -L "$PREV_LINK" ]]; then
+        keep_prev="$(basename "$(readlink "$PREV_LINK")")"
+    fi
+    local entry name
+    for entry in "$GEN_ROOT"/*; do
+        [[ -d "$entry" ]] || continue
+        name="$(basename "$entry")"
+        if [[ "$name" != "$keep_cur" && "$name" != "$keep_prev" ]]; then
+            rm -rf "$entry"
+        fi
+    done
+}
+
+build_and_commit() {
+    local mode="$1"
+    local name="$2"
+    local accent_primary="$3"
+    local accent_muted="$4"
+    local accent_on="$5"
+    local wallpaper="${6:-}"
+
+    need_cmd jq
+    need_cmd matugen
+    need_cmd flock
+    [[ -f "$TOKENS_FILE" ]] || die "tokens file missing: $TOKENS_FILE"
+    [[ -d "$TEMPLATES_DIR" ]] || die "templates directory missing: $TEMPLATES_DIR"
+
+    mkdir -p "$GEN_ROOT"
+    exec 9>"$LOCK_FILE"
+    flock -x 9
+
+    local tokens_sha gen_hash
+    tokens_sha="$(sha256sum "$TOKENS_FILE" | awk '{print $1}')"
+    gen_hash="$(printf '%s|%s|%s|%s|%s|%s|%s' "$tokens_sha" "$mode" "$name" "$accent_primary" "$accent_muted" "$accent_on" "$wallpaper" | sha256sum | cut -c1-12)"
+
+    local work_dir stage_dir
+    work_dir="$(mktemp -d "$GEN_ROOT/.work-${gen_hash}.XXXXXX")"
+    stage_dir="$work_dir/stage"
+    mkdir -p "$stage_dir"
+    trap 'rm -rf "${work_dir:-}"' EXIT
+
+    local render_json="$work_dir/render-data.json"
+    local matugen_cfg="$work_dir/matugen.toml"
+
+    local acc_rgb txt_p_rgb txt_s_rgb txt_m_rgb brd_s_rgb
+    acc_rgb="$(hex_to_rgb_semicolon "$accent_primary")"
+    txt_p_rgb="$(hex_to_rgb_semicolon "$(jq -r '.immutable.text.primary' "$TOKENS_FILE")")"
+    txt_s_rgb="$(hex_to_rgb_semicolon "$(jq -r '.immutable.text.secondary' "$TOKENS_FILE")")"
+    txt_m_rgb="$(hex_to_rgb_semicolon "$(jq -r '.immutable.text.muted' "$TOKENS_FILE")")"
+    brd_s_rgb="$(hex_to_rgb_semicolon "$(jq -r '.immutable.border.strong' "$TOKENS_FILE")")"
+
+    jq -n \
+      --slurpfile t "$TOKENS_FILE" \
+      --arg gen "$gen_hash" \
+      --arg mode "$mode" \
+      --arg name "$name" \
+      --arg wp "$wallpaper" \
+      --arg ap "$accent_primary" \
+      --arg am "$accent_muted" \
+      --arg ao "$accent_on" \
+      --arg acc_rgb "$acc_rgb" \
+      --arg txt_p_rgb "$txt_p_rgb" \
+      --arg txt_s_rgb "$txt_s_rgb" \
+      --arg txt_m_rgb "$txt_m_rgb" \
+      --arg brd_s_rgb "$brd_s_rgb" \
+      '
+      ($t[0].immutable) as $im |
+      {
+        kelm: {
+          generation: $gen,
+          accent_mode: $mode,
+          accent_name: $name,
+          wallpaper: $wp,
+
+          surface_void: $im.surface.void,
+          surface_void_strip: ($im.surface.void | ltrimstr("#")),
+          surface_base: $im.surface.base,
+          surface_base_strip: ($im.surface.base | ltrimstr("#")),
+          surface_card: $im.surface.card,
+          surface_card_strip: ($im.surface.card | ltrimstr("#")),
+          surface_popup: $im.surface.popup,
+          surface_popup_strip: ($im.surface.popup | ltrimstr("#")),
+          surface_hover: $im.surface.hover,
+          surface_hover_strip: ($im.surface.hover | ltrimstr("#")),
+
+          border_subtle: $im.border.subtle,
+          border_subtle_strip: ($im.border.subtle | ltrimstr("#")),
+          border_default: $im.border.default,
+          border_default_strip: ($im.border.default | ltrimstr("#")),
+          border_strong: $im.border.strong,
+          border_strong_strip: ($im.border.strong | ltrimstr("#")),
+          border_strong_rgb: $brd_s_rgb,
+
+          text_primary: $im.text.primary,
+          text_primary_strip: ($im.text.primary | ltrimstr("#")),
+          text_primary_rgb: $txt_p_rgb,
+          text_secondary: $im.text.secondary,
+          text_secondary_strip: ($im.text.secondary | ltrimstr("#")),
+          text_secondary_rgb: $txt_s_rgb,
+          text_muted: $im.text.muted,
+          text_muted_strip: ($im.text.muted | ltrimstr("#")),
+          text_muted_rgb: $txt_m_rgb,
+          text_disabled: $im.text.disabled,
+          text_disabled_strip: ($im.text.disabled | ltrimstr("#")),
+
+          semantic_ok: $im.semantic.ok,
+          semantic_ok_strip: ($im.semantic.ok | ltrimstr("#")),
+          semantic_warn: $im.semantic.warn,
+          semantic_warn_strip: ($im.semantic.warn | ltrimstr("#")),
+          semantic_danger: $im.semantic.danger,
+          semantic_danger_strip: ($im.semantic.danger | ltrimstr("#")),
+          semantic_info: $im.semantic.info,
+          semantic_info_strip: ($im.semantic.info | ltrimstr("#")),
+
+          accent_primary: $ap,
+          accent_primary_strip: ($ap | ltrimstr("#")),
+          accent_primary_rgb: $acc_rgb,
+          accent_muted: $am,
+          accent_muted_strip: ($am | ltrimstr("#")),
+          accent_on: $ao,
+          accent_on_strip: ($ao | ltrimstr("#")),
+
+          ansi_color0: $im.ansi.color0,
+          ansi_color1: $im.ansi.color1,
+          ansi_color2: $im.ansi.color2,
+          ansi_color3: $im.ansi.color3,
+          ansi_color4: $im.ansi.color4,
+          ansi_color5: $im.ansi.color5,
+          ansi_color6: $im.ansi.color6,
+          ansi_color7: $im.ansi.color7,
+          ansi_color8: $im.ansi.color8,
+          ansi_color9: $im.ansi.color9,
+          ansi_color10: $im.ansi.color10,
+          ansi_color11: $im.ansi.color11,
+          ansi_color12: $im.ansi.color12,
+          ansi_color13: $im.ansi.color13,
+          ansi_color14: $im.ansi.color14,
+          ansi_color15: $im.ansi.color15
+        }
+      }
+      ' > "$render_json"
+
+    cat > "$matugen_cfg" <<MTOML
+[config]
+
+[templates.quickshell_json]
+input_path = "$TEMPLATES_DIR/theme.json.tmpl"
+output_path = "$stage_dir/theme.json"
+
+[templates.hyprland_lua]
+input_path = "$TEMPLATES_DIR/theme.lua.tmpl"
+output_path = "$stage_dir/theme.lua"
+
+[templates.kitty]
+input_path = "$TEMPLATES_DIR/kitty-theme.conf.tmpl"
+output_path = "$stage_dir/kitty-theme.conf"
+
+[templates.fish]
+input_path = "$TEMPLATES_DIR/kelm-colors.fish.tmpl"
+output_path = "$stage_dir/kelm-colors.fish"
+
+[templates.starship]
+input_path = "$TEMPLATES_DIR/starship.toml.tmpl"
+output_path = "$stage_dir/starship.toml"
+
+[templates.fastfetch]
+input_path = "$TEMPLATES_DIR/fastfetch.jsonc.tmpl"
+output_path = "$stage_dir/fastfetch.jsonc"
+
+[templates.btop]
+input_path = "$TEMPLATES_DIR/btop-kelm.theme.tmpl"
+output_path = "$stage_dir/kelm.theme"
+
+[templates.zathura]
+input_path = "$TEMPLATES_DIR/zathura-theme.tmpl"
+output_path = "$stage_dir/zathura-theme"
+
+[templates.gtk3]
+input_path = "$TEMPLATES_DIR/gtk3.css.tmpl"
+output_path = "$stage_dir/gtk3.css"
+
+[templates.gtk4]
+input_path = "$TEMPLATES_DIR/gtk4.css.tmpl"
+output_path = "$stage_dir/gtk4.css"
+
+[templates.qt6ct]
+input_path = "$TEMPLATES_DIR/qt6ct-kelm.conf.tmpl"
+output_path = "$stage_dir/kelm.conf"
+MTOML
+
+    matugen color hex "$accent_primary" -m dark -c "$matugen_cfg" --import-json "$render_json" --quiet
+
+    # Optional test hook for fault-injection rollback verification (off in normal use)
+    if [[ "${KELM_THEME_FAIL_STAGE:-0}" == "1" ]]; then
+        die "simulated staging failure (KELM_THEME_FAIL_STAGE=1); current generation untouched"
+    fi
+
+    validate_stage "$stage_dir"
+    sync "$stage_dir"/* 2>/dev/null || true
+
+    local final_dir="$GEN_ROOT/$gen_hash"
+    local old_target=""
+    if [[ -L "$CURRENT_LINK" ]]; then
+        old_target="$(readlink "$CURRENT_LINK")"
+    fi
+
+    if [[ -d "$final_dir" ]]; then
+        local replace_old="$GEN_ROOT/.old-${gen_hash}.$$"
+        mv "$final_dir" "$replace_old"
+        mv "$stage_dir" "$final_dir"
+        rm -rf "$replace_old"
+    else
+        mv "$stage_dir" "$final_dir"
+    fi
+    rm -rf "$work_dir"
+    trap - EXIT
+
+    if [[ -n "$old_target" && "$old_target" != "gen/$gen_hash" && -d "$STATE_DIR/$old_target" ]]; then
+        local prev_tmp="$STATE_DIR/.previous.next.$$"
+        ln -sfn "$old_target" "$prev_tmp"
+        mv -Tf "$prev_tmp" "$PREV_LINK"
+    fi
+
+    local cur_tmp="$STATE_DIR/.generated.next.$$"
+    ln -sfn "gen/$gen_hash" "$cur_tmp"
+    mv -Tf "$cur_tmp" "$CURRENT_LINK"
+    sync "$STATE_DIR" 2>/dev/null || true
+
+    prune_old_generations
+    sync_user_real_files "$final_dir"
+    reload_live_targets "$final_dir/theme.json"
+
+    printf 'kelm-theme: applied %s (%s) accent=%s muted=%s on=%s gen=%s\n' \
+        "$name" "$mode" "$accent_primary" "$accent_muted" "$accent_on" "$gen_hash"
+}
+
+cmd_preset() {
+    local name="${1:-}"
+    [[ -n "$name" ]] || die "preset name required"
+    need_cmd jq
+    [[ -f "$TOKENS_FILE" ]] || die "tokens file missing: $TOKENS_FILE"
+
+    local raw_p raw_m raw_o
+    raw_p="$(jq -r --arg n "$name" '.presets[$n].primary // empty' "$TOKENS_FILE")"
+    [[ -n "$raw_p" ]] || die "unknown preset: $name"
+    raw_m="$(jq -r --arg n "$name" '.presets[$n].muted // empty' "$TOKENS_FILE")"
+    raw_o="$(jq -r --arg n "$name" '.presets[$n].on // empty' "$TOKENS_FILE")"
+
+    local ap am ao
+    ap="$(normalize_hex "$raw_p")"
+    am="$([[ -n "$raw_m" ]] && normalize_hex "$raw_m" || derive_muted "$ap")"
+    ao="$([[ -n "$raw_o" ]] && normalize_hex "$raw_o" || derive_on "$ap")"
+
+    build_and_commit "preset" "$name" "$ap" "$am" "$ao" ""
+}
+
+cmd_hex() {
+    local raw="${1:-}"
+    [[ -n "$raw" ]] || die "hex color required"
+    local ap am ao
+    ap="$(normalize_hex "$raw")"
+    am="$(derive_muted "$ap")"
+    ao="$(derive_on "$ap")"
+    build_and_commit "hex" "$ap" "$ap" "$am" "$ao" ""
+}
+
+cmd_apply() {
+    local arg="${1:-}"
+    [[ -n "$arg" ]] || die "preset name or #RRGGBB required"
+    need_cmd jq
+    if [[ -f "$TOKENS_FILE" ]] && jq -e --arg n "$arg" '.presets[$n] != null' "$TOKENS_FILE" >/dev/null 2>&1; then
+        cmd_preset "$arg"
+    else
+        cmd_hex "$arg"
+    fi
+}
+
+cmd_wallpaper() {
+    local img="${1:-}"
+    [[ -n "$img" ]] || die "wallpaper image path required"
+    [[ -r "$img" ]] || die "wallpaper image not readable: $img"
+    need_cmd matugen
+    need_cmd jq
+
+    local img_abs
+    img_abs="$(realpath "$img")"
+
+    local raw_color
+    raw_color="$(matugen image "$img_abs" --source-color-index 0 --fallback-color '#D4D4D8' -m dark -j hex --dry-run \
+        | jq -r '.colors.source_color.dark.color // .colors.primary.dark.color // "#D4D4D8"')"
+
+    local normalized clamped am ao
+    normalized="$(normalize_hex "$raw_color")"
+    clamped="$(clamp_oklch "$normalized")"
+    am="$(derive_muted "$clamped")"
+    ao="$(derive_on "$clamped")"
+
+    build_and_commit "wallpaper" "$(basename "$img_abs")" "$clamped" "$am" "$ao" "$img_abs"
+}
+
+cmd_rollback() {
+    need_cmd flock
+    need_cmd jq
+    mkdir -p "$GEN_ROOT"
+    exec 9>"$LOCK_FILE"
+    flock -x 9
+
+    [[ -L "$PREV_LINK" ]] || die "no previous generation recorded"
+    local prev_rel cur_rel
+    prev_rel="$(readlink "$PREV_LINK")"
+    [[ -d "$STATE_DIR/$prev_rel" ]] || die "previous generation directory missing: $STATE_DIR/$prev_rel"
+    validate_stage "$STATE_DIR/$prev_rel"
+
+    cur_rel=""
+    [[ -L "$CURRENT_LINK" ]] && cur_rel="$(readlink "$CURRENT_LINK")"
+
+    local next_tmp="$STATE_DIR/.generated.next.$$"
+    ln -sfn "$prev_rel" "$next_tmp"
+    mv -Tf "$next_tmp" "$CURRENT_LINK"
+
+    if [[ -n "$cur_rel" && "$cur_rel" != "$prev_rel" && -d "$STATE_DIR/$cur_rel" ]]; then
+        local prev_tmp="$STATE_DIR/.previous.next.$$"
+        ln -sfn "$cur_rel" "$prev_tmp"
+        mv -Tf "$prev_tmp" "$PREV_LINK"
+    fi
+    sync "$STATE_DIR" 2>/dev/null || true
+
+    local target_dir="$STATE_DIR/$prev_rel"
+    sync_user_real_files "$target_dir"
+    reload_live_targets "$target_dir/theme.json"
+
+    printf 'kelm-theme: rolled back to %s (accent=%s)\n' \
+        "$(basename "$prev_rel")" \
+        "$(jq -r '.accent_primary' "$target_dir/theme.json")"
+}
+
+cmd_status() {
+    need_cmd jq
+    if [[ ! -f "$CURRENT_LINK/theme.json" ]]; then
+        printf 'kelm-theme: uninitialized (no %s/theme.json)\n' "$CURRENT_LINK"
+        return 0
+    fi
+    local cur_gen prev_gen
+    cur_gen="$(basename "$(readlink "$CURRENT_LINK" 2>/dev/null || printf 'none')")"
+    prev_gen="$(basename "$(readlink "$PREV_LINK" 2>/dev/null || printf 'none')")"
+    jq -r --arg cur "$cur_gen" --arg prev "$prev_gen" '
+        "generation: \($cur)\nprevious:   \($prev)\nmode:       \(.accent_mode)\nname:       \(.accent_name)\naccent:     \(.accent_primary) (muted \(.accent_muted), on \(.accent_on))\nsurfaces:   \(.surface_void) \(.surface_base) \(.surface_card) \(.surface_popup) \(.surface_hover)"
+    ' "$CURRENT_LINK/theme.json"
+}
+
+cmd_list() {
+    need_cmd jq
+    [[ -f "$TOKENS_FILE" ]] || die "tokens file missing: $TOKENS_FILE"
+    jq -r '.presets | to_entries[] | "\(.key)\t\(.value.primary)"' "$TOKENS_FILE"
+}
+
+cmd_sync_greeter() {
+    if [[ "$EUID" -ne 0 ]]; then
+        die "sync-greeter must be run as root (sudo kelm-theme sync-greeter)"
+    fi
+    local target_user="${1:-${SUDO_USER:-}}"
+    [[ -n "$target_user" && "$target_user" != "root" ]] || die "specify target non-root user (or invoke via sudo)"
+
+    local target_home
+    target_home="$(getent passwd "$target_user" | cut -d: -f6)"
+    [[ -n "$target_home" && -d "$target_home" ]] || die "unable to resolve home directory for user: $target_user"
+
+    local src_json="$target_home/.local/state/kelm/generated/theme.json"
+    local greeter_cache="/var/cache/kelm-greeter"
+
+    if [[ ! -f "$src_json" ]]; then
+        warn "no generated theme.json at $src_json; nothing to sync"
+        return 0
+    fi
+
+    if [[ ! -d "$greeter_cache" ]]; then
+        warn "$greeter_cache not present yet (greetd cutover is Chat 8); skipping sync safely"
+        return 0
+    fi
+
+    chmod 0755 "$greeter_cache"
+    atomic_copy_file "$src_json" "$greeter_cache/theme.json" 0644
+
+    local wp
+    wp="$(jq -r '.wallpaper // empty' "$src_json")"
+    if [[ -n "$wp" && -r "$wp" ]]; then
+        atomic_copy_file "$wp" "$greeter_cache/wallpaper" 0644
+    fi
+    printf 'kelm-theme: synced 0644 greeter theme subset to %s\n' "$greeter_cache"
+}
+
+main() {
+    local sub="${1:-}"
+    case "$sub" in
+        apply)        shift; cmd_apply "$@" ;;
+        preset)       shift; cmd_preset "$@" ;;
+        hex)          shift; cmd_hex "$@" ;;
+        wallpaper)    shift; cmd_wallpaper "$@" ;;
+        rollback)     shift; cmd_rollback "$@" ;;
+        status)       shift; cmd_status "$@" ;;
+        list)         shift; cmd_list "$@" ;;
+        sync-greeter) shift; cmd_sync_greeter "$@" ;;
+        -h|--help|"") usage ;;
+        *)            die "unknown command: $sub (run kelm-theme --help)" ;;
+    esac
+}
+
+main "$@"

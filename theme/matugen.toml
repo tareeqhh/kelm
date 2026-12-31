@@ -1,0 +1,50 @@
+# kelm matugen 4.2+ template manifest
+# kelm-theme materializes a per-transaction config from this manifest targeting
+# $XDG_STATE_HOME/kelm/gen/.tmp-<hash>/ with --import-json so all 5 obsidian
+# surface tokens stay byte-identical on every accent swap.
+
+[config]
+
+[templates.quickshell_json]
+input_path = "templates/theme.json.tmpl"
+output_path = "theme.json"
+
+[templates.hyprland_lua]
+input_path = "templates/theme.lua.tmpl"
+output_path = "theme.lua"
+
+[templates.kitty]
+input_path = "templates/kitty-theme.conf.tmpl"
+output_path = "kitty-theme.conf"
+
+[templates.fish]
+input_path = "templates/kelm-colors.fish.tmpl"
+output_path = "kelm-colors.fish"
+
+[templates.starship]
+input_path = "templates/starship.toml.tmpl"
+output_path = "starship.toml"
+
+[templates.fastfetch]
+input_path = "templates/fastfetch.jsonc.tmpl"
+output_path = "fastfetch.jsonc"
+
+[templates.btop]
+input_path = "templates/btop-kelm.theme.tmpl"
+output_path = "kelm.theme"
+
+[templates.zathura]
+input_path = "templates/zathura-theme.tmpl"
+output_path = "zathura-theme"
+
+[templates.gtk3]
+input_path = "templates/gtk3.css.tmpl"
+output_path = "gtk3.css"
+
+[templates.gtk4]
+input_path = "templates/gtk4.css.tmpl"
+output_path = "gtk4.css"
+
+[templates.qt6ct]
+input_path = "templates/qt6ct-kelm.conf.tmpl"
+output_path = "kelm.conf"

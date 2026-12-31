@@ -1,0 +1,23 @@
+[options]
+background = 0C0C0C
+overlay = true
+overlay_font = Inter:13
+overlay_text_color = ECECEC
+overlay_background_color = 141414
+overlay_background_alpha = E6
+overlay_position_bottom = true
+scaling_mode = shrink
+recursively = false
+
+[binds]
+q = quit
+<Escape> = quit
+f = fullscreen
+r = rotate by 90
+<Left> = prev
+<Right> = next
+h = prev
+l = next
++ = zoom 1
+- = zoom -1
+0 = reset

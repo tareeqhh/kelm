@@ -1,0 +1,14 @@
+{
+  "policies": {
+    "Preferences": {
+      "widget.gtk.libadwaita-colors.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "widget.use-xdg-desktop-portal.file-picker": {
+        "Value": 1,
+        "Status": "default"
+      }
+    }
+  }
+}

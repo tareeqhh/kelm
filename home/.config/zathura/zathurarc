@@ -1,0 +1,24 @@
+# kelm Zathura configuration (zathura-pdf-mupdf)
+set font "Inter 10"
+set selection-clipboard clipboard
+set window-title-basename true
+set statusbar-home-tilde true
+set guioptions "sv"
+set adjust-open "best-fit"
+set scroll-step 60
+
+# Neutral obsidian PDF recolor (never accent-tinted)
+set recolor true
+set recolor-keephue true
+set recolor-lightcolor "#141414"
+set recolor-darkcolor "#ECECEC"
+
+# Default obsidian fallback (overridden by generated include below)
+set default-bg "#0C0C0C"
+set default-fg "#ECECEC"
+set statusbar-bg "#1C1C1C"
+set statusbar-fg "#C4C4C4"
+set inputbar-bg "#242424"
+set inputbar-fg "#ECECEC"
+
+include ~/.local/state/kelm/generated/zathura-theme

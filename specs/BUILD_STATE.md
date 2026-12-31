@@ -2,7 +2,7 @@
 
 > **Updated by:** Orchestrator Chat after each completed build chat.
 > **Baseline Spec:** `v1.4-pass4-spec` (`1c5f379`)
-> **Current Active Phase:** `Pre-Build 0` (Ready to start)
+> **Current Active Phase:** `Chat 1` (Ready to start)
 > **Dev Login Bridge:** Interim `sddm` (active for Chats 1–7 only; retired in Chat 8; excluded from Chat 9 `install.sh`).
 
 ## Phase Progress
@@ -10,7 +10,7 @@
 | Step | Component | Status | Commit / Tag | Verified Host |
 | :--- | :--- | :--- | :--- | :--- |
 | **Pass 1–4** | Architecture & Specifications | `LOCKED` | `1c5f379` (`v1.4-pass4-spec`) | Spec Complete |
-| **Pre-Build 0** | Static Assets (Cursors, rEFInd `kelm-minimal`, Fonts) | `PENDING` | — | — |
+| **Pre-Build 0** | Static Assets (Cursors, rEFInd `kelm-minimal`, Fonts) | `DONE` | `d0bbc21` | Windows 11 |
 | **Chat 1** | Base OS, GPU/DRM/RTD3, `hyprland.lua`, `hypridle`, `logind` | `PENDING` | — | — |
 | **Chat 2** | `kelm-theme`, `matugen`, `Theme.qml`, App Skins & XCursor | `PENDING` | — | — |
 | **Chat 3** | Quickshell Top Bar (`orbit` / `single`, `ActionReceipt`) | `PENDING` | — | — |
@@ -25,8 +25,8 @@
 
 | Gate | Target Step | Status | Evidence / Notes |
 | :--- | :--- | :--- | :--- |
-| `LUMEN_RELEASE_GATE` | Pre-Build 0 | `OPEN` | Static idle pointer + 5 stripped cursor `.tar.xz` (`<10 MB`) |
-| `REFIND_THEME_SLOT` | Pre-Build 0 | `OPEN` | Inverted `#000000` + crisp white `kelm-minimal` (`~150–250 KB`) |
+| `LUMEN_RELEASE_GATE` | Pre-Build 0 | `PASS` | `d0bbc21` — 1 frame/size (0ms delay) on 132 non-busy targets; 9 busy preserved; 5 `.tar.xz` = 6.50 MB (`<10 MB`) |
+| `REFIND_THEME_SLOT` | Pre-Build 0 | `PASS` | `d0bbc21` — 1920x1080 `#000000` bg, 5 `#FFFFFF` sharp icons (incl. synthesized `func_firmware.png`), LF `theme.conf` (11.5 KB) |
 | `HYPRLAND_057_VERIFY` | Chat 1 | `OPEN` | `vfr`, `background_color`, `tap_to_click`, lid switch, `set_enabled`, `xray`, `sendshortcut` |
 | `HOSTB_D3COLD_SUSPEND_GATE` | Chat 1 / 6 | `OPEN` | Passive sysfs `suspended` + `D3cold`, `lsof /dev/nvidia*` = 0 |
 | `QUICKSHELL_032_VERIFY` | Chat 2 / 4 / 7 | `OPEN` | `FileView`/`JsonAdapter`, `CurveRenderer`, `HyprlandFocusGrab`, `#1398` notif test, BT `120%` |
@@ -36,4 +36,6 @@
 | `WALLPAPER_THEME_GATE` | Chat 6 | `OPEN` | `skwd-walld` iGPU lock + `matugen --source-color-index 0` + `xray = true` compositing |
 
 ## Active Carryover Notes
+- **Chat 1 / 3 check:** Confirm zero idle compositor redraws with static `Lumen` cursor on bare-metal Host A.
 - **Chat 6 check:** Verify `xray = true` on `kelm:bar` / `kelm:popup` composites cleanly against `skwd-walld.service`'s background layer on Hyprland 0.57.
+- **Chat 9 check:** Verify `assets/refind/kelm-minimal/` ESP visual rendering on bare-metal Host A (1366x768) and Host B (1920x1080).

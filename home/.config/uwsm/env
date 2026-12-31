@@ -1,0 +1,14 @@
+# kelm common UWSM session environment (POSIX sh syntax)
+# XCursor-only parity: HYPRCURSOR_THEME is explicitly unset.
+export XCURSOR_THEME=Lumen
+export XCURSOR_SIZE=24
+unset HYPRCURSOR_THEME
+
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_QPA_PLATFORMTHEME=qt6ct
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export GDK_BACKEND="wayland,x11,*"
+export SDL_VIDEODRIVER="wayland,x11"
+export CLUTTER_BACKEND=wayland
+export MOZ_ENABLE_WAYLAND=1
+export ELECTRON_OZONE_PLATFORM_HINT=auto

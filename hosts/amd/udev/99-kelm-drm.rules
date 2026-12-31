@@ -1,0 +1,3 @@
+# Host A (AMD A6-9225 / Stoney Radeon R4) optional deterministic DRM aliases.
+ACTION=="add|change", SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="card[0-9]*", DRIVERS=="amdgpu", ATTRS{vendor}=="0x1002", SYMLINK+="dri/amd-igpu"
+ACTION=="add|change", SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="renderD[0-9]*", DRIVERS=="amdgpu", ATTRS{vendor}=="0x1002", SYMLINK+="dri/amd-igpu-render"

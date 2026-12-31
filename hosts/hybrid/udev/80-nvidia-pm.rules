@@ -1,0 +1,4 @@
+# Enable runtime PM (RTD3 / D3cold) on NVIDIA VGA (0x030000) and 3D (0x030200) functions only.
+# Audio and USB-C PCI functions are deliberately left untouched.
+ACTION=="bind|add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030000", TEST=="power/control", ATTR{power/control}="auto"
+ACTION=="bind|add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x030200", TEST=="power/control", ATTR{power/control}="auto"

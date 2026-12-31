@@ -1,0 +1,2 @@
+# Host A (Lenovo 81H5, AMD A6-9225 / Radeon R4) UWSM Hyprland environment
+export LIBVA_DRIVER_NAME=radeonsi

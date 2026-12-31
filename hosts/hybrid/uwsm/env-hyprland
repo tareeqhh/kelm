@@ -1,0 +1,7 @@
+# Host B (Acer ALG, i5-13420H + RTX 3050 Laptop) UWSM Hyprland environment
+# Default: Intel iGPU only so Aquamarine holds zero NVIDIA DRM file descriptors.
+# Opt-in only if an external display is physically wired to the dGPU:
+#   export AQ_DRM_DEVICES=/dev/dri/intel-igpu:/dev/dri/nvidia-dgpu
+export AQ_DRM_DEVICES=/dev/dri/intel-igpu
+export LIBVA_DRIVER_NAME=iHD
+export MOZ_DRM_DEVICE=/dev/dri/intel-igpu-render

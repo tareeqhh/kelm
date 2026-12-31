@@ -1,0 +1,6 @@
+# Host B (Intel i5-13420H + NVIDIA RTX 3050) deterministic DRM aliases.
+# Chat 9 install.sh may pin exact discovered PCI BDFs (KERNELS=="0000:xx:xx.x").
+ACTION=="add|change", SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="card[0-9]*", DRIVERS=="i915|xe", ATTRS{vendor}=="0x8086", SYMLINK+="dri/intel-igpu"
+ACTION=="add|change", SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="renderD[0-9]*", DRIVERS=="i915|xe", ATTRS{vendor}=="0x8086", SYMLINK+="dri/intel-igpu-render"
+ACTION=="add|change", SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="card[0-9]*", DRIVERS=="nvidia", ATTRS{vendor}=="0x10de", SYMLINK+="dri/nvidia-dgpu"
+ACTION=="add|change", SUBSYSTEM=="drm", ENV{DEVTYPE}=="drm_minor", KERNEL=="renderD[0-9]*", DRIVERS=="nvidia", ATTRS{vendor}=="0x10de", SYMLINK+="dri/nvidia-dgpu-render"

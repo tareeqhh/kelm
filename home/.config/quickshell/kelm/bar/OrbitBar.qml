@@ -413,7 +413,7 @@ PanelWindow {
             NumberAnimation { duration: Theme.animMove; easing.type: Easing.InOutCubic }
         }
 
-        // Circular 2px battery ring via QtQuick.Shapes CurveRenderer (zero Canvas)
+        // Circular 2px battery ring via QtQuick.Shapes CurveRenderer (pure vector Shape)
         Shape {
             id: batteryRing
             anchors.fill: parent

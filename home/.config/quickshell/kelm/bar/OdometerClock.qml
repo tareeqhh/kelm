@@ -3,7 +3,7 @@ import Quickshell
 import ".."
 
 // Reusable rolling-odometer clock component (CLOCK_STYLE_GATE — Chat 3 bar + Chat 8 lock engine).
-// Zero Canvas, zero idle timers (SystemClock minute-aligned), tabular figures, attached upward roll
+// Pure QtQuick, zero idle timers (SystemClock minute-aligned), tabular figures, attached upward roll
 // strictly on changed digits (165ms OutQuart, zero bounce).
 Item {
     id: root

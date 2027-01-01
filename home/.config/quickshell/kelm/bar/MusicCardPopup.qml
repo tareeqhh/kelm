@@ -79,7 +79,7 @@ PopupWindow {
             anchors.margins: 12
             spacing: 12
 
-            // Cover art (clamped sourceSize, cache: false, asynchronous: true; zero QtMultimedia)
+            // Cover art (clamped sourceSize, cache: false, asynchronous: true; native MPRIS only)
             Rectangle {
                 width: parent.height
                 height: parent.height

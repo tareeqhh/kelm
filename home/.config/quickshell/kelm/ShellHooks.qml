@@ -144,7 +144,7 @@ Singleton {
         return Theme.textPrimary;
     }
 
-    // --- Event-driven MPRIS active player (zero QtMultimedia, zero polling) ---
+    // --- Event-driven MPRIS active player (native MPRIS only, zero polling) ---
     readonly property var activePlayer: {
         const list = Mpris.players ? Mpris.players.values : [];
         if (!list || list.length === 0)

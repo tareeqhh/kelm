@@ -199,7 +199,7 @@ Singleton {
     signal powerMenuRequested()
 
     property bool controlCenterAvailable: true
-    property bool launcherAvailable: false
+    property bool launcherAvailable: true
     property bool notificationsAvailable: false
     property bool powerMenuAvailable: false
 
@@ -210,9 +210,9 @@ Singleton {
     }
 
     function openLauncher(modeHint) {
-        launcherRequested(modeHint || "apps");
-        if (!launcherAvailable)
-            ActionReceipt.show("Launcher · Chat 5", "info");
+        const mode = modeHint || "apps";
+        launcherRequested(mode);
+        ModalController.toggleLauncher(mode);
     }
 
     function openNotificationHistory() {

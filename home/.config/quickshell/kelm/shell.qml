@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "bar"
 import "cc"
+import "launcher"
 
 ShellRoot {
     id: root
@@ -37,6 +38,11 @@ ShellRoot {
     // Mount lazy Control Center host (kelm:popup, 185ms teardown grace, HyprlandFocusGrab)
     ControlCenterHost {
         id: controlCenterHost
+    }
+
+    // Mount lazy Unified Launcher host (kelm:popup, 185ms teardown grace, HyprlandFocusGrab)
+    LauncherHost {
+        id: launcherHost
     }
 
     // --- Theme IPC (Chat 2 + Chat 3 ActionReceipt feedback) ---
@@ -299,12 +305,57 @@ ShellRoot {
         }
     }
 
-    // --- Clean minimal Chat 5 / 7 IPC stubs ---
+    // --- Chat 5: Unified Launcher IPC ---
     IpcHandler {
         target: "launcher"
-        function toggle(): string { ShellHooks.openLauncher("apps"); return "stub:chat5"; }
-        function clip(): string   { ShellHooks.openLauncher("clip"); return "stub:chat5"; }
+
+        function toggle(): string {
+            const opened = ModalController.toggleLauncher("apps");
+            return opened ? ("ok:open:" + ModalController.launcherMode) : "ok:closed";
+        }
+
+        function open(mode: string): string {
+            ModalController.openLauncher(mode || "apps");
+            return "ok:open:" + ModalController.launcherMode;
+        }
+
+        function toggleMode(mode: string): string {
+            const opened = ModalController.toggleLauncher(mode || "apps");
+            return opened ? ("ok:open:" + ModalController.launcherMode) : "ok:closed";
+        }
+
+        function clip(): string {
+            const opened = ModalController.toggleLauncher("clip");
+            return opened ? ("ok:open:" + ModalController.launcherMode) : "ok:closed";
+        }
+
+        function bar(): string {
+            const opened = ModalController.toggleLauncher("bar");
+            return opened ? ("ok:open:" + ModalController.launcherMode) : "ok:closed";
+        }
+
+        function close(): string {
+            if (ModalController.isLauncherOpen)
+                ModalController.close("ipc");
+            return "ok:closed";
+        }
+
+        function status(): string {
+            return JSON.stringify({
+                open: ModalController.isLauncherOpen,
+                loader_active: launcherHost.loaderActive,
+                mode: ModalController.launcherMode,
+                expansion_px: BarState.expansionPx,
+                bar_style: BarState.barStyle,
+                bar_styles_count: BarRegistry.styles.length,
+                clip_count: ClipboardService.items.length,
+                cursor_theme: CursorService.activeTheme,
+                cursor_size: CursorService.activeSize
+            });
+        }
     }
+
+    // --- Clean minimal Chat 7 IPC stubs ---
 
     IpcHandler {
         target: "notifications"

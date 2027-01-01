@@ -15,3 +15,7 @@ singleton NightLightService 1.0 services/NightLightService.qml
 singleton PowerProfileService 1.0 services/PowerProfileService.qml
 singleton NetworkService 1.0 services/NetworkService.qml
 singleton BluetoothService 1.0 services/BluetoothService.qml
+singleton ClipboardService 1.0 services/ClipboardService.qml
+singleton CursorService 1.0 services/CursorService.qml
+singleton Calc 1.0 launcher/Calc.qml
+singleton LauncherState 1.0 launcher/LauncherState.qml

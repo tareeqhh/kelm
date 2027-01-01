@@ -7,27 +7,28 @@ import ".."
 Singleton {
     id: root
 
-    // Single active modal owner across Chat 3 bar popups, Chat 4 Control Center,
-    // and future Chat 5 Launcher / Chat 6 Accent Carousel / Chat 7 PowerView & NotifHistory.
-    property string activeModal: ""          // "" | "controlCenter" | "launcher" | "accentCarousel" | "power" | "notifHistory"
-    property string activeLayout: "orbit"    // "orbit" | "single"
+    // Single active modal owner across bar popups, Control Center, Launcher,
+    // and future Accent Carousel / PowerView / NotifHistory.
+    property string activeModal: ""           // "" | "controlCenter" | "launcher" | "accentCarousel" | "power" | "notifHistory"
+    property string activeLayout: "orbit"     // "orbit" | "single"
     property string controlCenterPage: "main" // "main" | "wifi" | "bluetooth" | "sound"
-    property string activeBarPopup: ""       // "" | "waycatStats" | "centerHover" | "month" | "musicCard" | "battery" | "peek"
+    property string launcherMode: "apps"      // "apps" | "kelm" | "bar" | "cat" | "cursor" | "theme" | "clip" | "walls" | "files" | "windows" | "run" | "web" | "symbols" | "actions"
+    property string activeBarPopup: ""        // "" | "waycatStats" | "centerHover" | "month" | "musicCard" | "battery" | "peek"
     property bool closing: false
     property double lastOpenMs: 0
     property var _registeredModals: ({})
 
     readonly property bool isControlCenterOpen: activeModal === "controlCenter"
+    readonly property bool isLauncherOpen: activeModal === "launcher"
     readonly property bool anyModalOpen: activeModal.length > 0
     readonly property bool anySurfaceOpen: activeModal.length > 0 || activeBarPopup.length > 0
 
-    // Mutual-exclusion signals for bar popups & registered modals
     signal barPopupsCloseRequested()
     signal barPopupOpenRequested(string popupName)
     signal modalOpened(string modalId, string context)
     signal modalClosed(string modalId, string reason)
+    signal launcherModeChangedExternally(string mode)
 
-    // Registration hook for Chat 5 / 6 / 7 modal hosts
     function registerModal(modalId, descriptor) {
         if (!modalId || modalId.length === 0)
             return;
@@ -36,11 +37,20 @@ Singleton {
         _registeredModals = copy;
     }
 
+    function _normalizeLauncherMode(modeHint) {
+        const m = String(modeHint || "apps").toLowerCase().trim();
+        const valid = [
+            "apps", "kelm", "bar", "cat", "cursor", "theme", "clip",
+            "walls", "files", "windows", "run", "web", "symbols", "actions"
+        ];
+        return valid.indexOf(m) !== -1 ? m : "apps";
+    }
+
     function open(modalId, opts) {
         if (!modalId || modalId.length === 0)
             return false;
 
-        // Always dismiss any Chat 3 bar popup first (strict single active popup/modal)
+        // Always dismiss any bar popup first (strict single active popup/modal)
         if (activeBarPopup.length > 0) {
             activeBarPopup = "";
         }
@@ -59,12 +69,14 @@ Singleton {
             const hint = (opts && opts.layout) ? String(opts.layout) : BarState.barStyle;
             activeLayout = (hint === "single") ? "single" : "orbit";
             controlCenterPage = (opts && opts.page) ? String(opts.page) : "main";
+        } else if (modalId === "launcher") {
+            launcherMode = _normalizeLauncherMode(opts && opts.mode ? opts.mode : "apps");
         }
 
         closing = false;
         lastOpenMs = Date.now();
         activeModal = modalId;
-        modalOpened(modalId, activeLayout);
+        modalOpened(modalId, modalId === "launcher" ? launcherMode : activeLayout);
         return true;
     }
 
@@ -75,6 +87,7 @@ Singleton {
         closing = true;
         activeModal = "";
         controlCenterPage = "main";
+        launcherMode = "apps";
         closing = false;
         modalClosed(prev, reason || "explicit");
         return true;
@@ -106,7 +119,39 @@ Singleton {
         return valid;
     }
 
-    // Called by OrbitBar / SingleBar when any bar popup opens
+    function openLauncher(modeHint) {
+        const targetMode = _normalizeLauncherMode(modeHint);
+        if (activeModal === "launcher") {
+            if (launcherMode !== targetMode) {
+                launcherMode = targetMode;
+                launcherModeChangedExternally(targetMode);
+            }
+            return true;
+        }
+        return open("launcher", { mode: targetMode });
+    }
+
+    function toggleLauncher(modeHint) {
+        const targetMode = _normalizeLauncherMode(modeHint);
+        if (activeModal === "launcher") {
+            if (launcherMode === targetMode) {
+                close("toggle");
+                return false;
+            }
+            // Direct mode switch without double-press close/reopen glitch
+            launcherMode = targetMode;
+            launcherModeChangedExternally(targetMode);
+            return true;
+        }
+        return open("launcher", { mode: targetMode });
+    }
+
+    function setLauncherMode(modeHint) {
+        const targetMode = _normalizeLauncherMode(modeHint);
+        launcherMode = targetMode;
+        return targetMode;
+    }
+
     function notifyBarPopupOpened(popupName) {
         activeBarPopup = String(popupName || "bar");
         if (activeModal.length > 0) {
@@ -135,6 +180,7 @@ Singleton {
             active_modal: activeModal,
             active_layout: activeLayout,
             cc_page: controlCenterPage,
+            launcher_mode: launcherMode,
             active_bar_popup: activeBarPopup,
             registered: Object.keys(_registeredModals)
         });

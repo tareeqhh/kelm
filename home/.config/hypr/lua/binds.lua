@@ -8,8 +8,13 @@ hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("uwsm-app -- kitty"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("uwsm-app -- thunar"))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("uwsm-app -- firefox"))
 
--- Future shell IPC hooks (safe no-op until Chats 5 and 7 install Quickshell shell)
+-- Chat 5 Launcher + direct-mode IPC keybinds (no double-press glitches)
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call launcher toggle >/dev/null 2>&1 || true'"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call launcher clip >/dev/null 2>&1 || true'"))
+hl.bind(mainMod .. " + CTRL + SHIFT + B", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call launcher bar >/dev/null 2>&1 || true'"))
+hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call launcher toggleMode walls >/dev/null 2>&1 || true'"))
+
+-- Future Chat 7 shell IPC hook
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call power toggle >/dev/null 2>&1 || true'"), { locked = true })
 
 -- Session logout via UWSM (never direct compositor exit)

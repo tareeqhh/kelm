@@ -1,1 +1,7 @@
 singleton Theme 1.0 Theme.qml
+singleton Icons 1.0 Icons.qml
+singleton BarState 1.0 BarState.qml
+singleton ActionReceipt 1.0 ActionReceipt.qml
+singleton ShellHooks 1.0 ShellHooks.qml
+singleton SysStats 1.0 SysStats.qml
+singleton BarRegistry 1.0 bar/BarRegistry.qml

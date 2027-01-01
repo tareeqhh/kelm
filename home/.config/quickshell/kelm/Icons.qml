@@ -1,0 +1,59 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+
+Singleton {
+    // Verified lucide.ttf codepoints
+    readonly property string wifi:              "\ue1ae"
+    readonly property string wifiOff:           "\ue1af"
+    readonly property string wifiLow:           "\ue5f8"
+    readonly property string wifiHigh:          "\ue5f7"
+    readonly property string wifiZero:          "\ue5f9"
+
+    readonly property string volume:            "\ue1a9"
+    readonly property string volume1:           "\ue1aa"
+    readonly property string volume2:           "\ue1ab"
+    readonly property string volumeX:           "\ue1ac"
+    readonly property string volumeOff:         "\ue626"
+
+    readonly property string zap:               "\ue1b4"
+    readonly property string plug:              "\ue37f"
+
+    readonly property string bell:              "\ue059"
+    readonly property string bellOff:           "\ue05a"
+    readonly property string bellDot:           "\ue42b"
+
+    readonly property string play:              "\ue13c"
+    readonly property string pause:             "\ue12e"
+    readonly property string skipBack:          "\ue15f"
+    readonly property string skipForward:       "\ue160"
+    readonly property string disc:              "\ue494"
+
+    readonly property string chevronLeft:       "\ue06e"
+    readonly property string chevronRight:      "\ue06f"
+    readonly property string calendar:          "\ue063"
+
+    readonly property string cpu:               "\ue0a9"
+    readonly property string memory:            "\ue445"
+    readonly property string monitor:           "\ue11d"
+    readonly property string camera:            "\ue064"
+    readonly property string mic:               "\ue118"
+    readonly property string micOff:            "\ue119"
+    readonly property string screenShare:       "\ue14f"
+
+    readonly property string check:             "\ue06c"
+    readonly property string alertTriangle:     "\ue193"
+    readonly property string close:             "\ue1b2"
+    readonly property string info:              "\ue0f9"
+
+    readonly property string bluetooth:         "\ue05c"
+    readonly property string bluetoothOff:      "\ue1b9"
+    readonly property string sliders:           "\ue29a"
+    readonly property string layoutGrid:        "\ue0ff"
+    readonly property string lock:              "\ue10b"
+
+    // Waycat.ttf frames: G = resting (0% CPU), A-E = running cycle
+    readonly property string waycatIdle: "G"
+    readonly property var waycatRunFrames: ["A", "B", "C", "D", "E"]
+}

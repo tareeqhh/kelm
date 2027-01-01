@@ -71,6 +71,10 @@ Singleton {
 
     signal themeReloaded()
 
+    function withAlpha(col, a) {
+        return Qt.rgba(col.r, col.g, col.b, a);
+    }
+
     function reload() {
         themeFile.reload();
     }
@@ -85,6 +89,7 @@ Singleton {
             accent_primary: String(root.accentPrimary).toUpperCase(),
             accent_muted: String(root.accentMuted).toUpperCase(),
             accent_on: String(root.accentOn).toUpperCase(),
+            blur_enabled: root.blurEnabled,
             surfaces: [
                 String(root.surfaceVoid).toUpperCase(),
                 String(root.surfaceBase).toUpperCase(),

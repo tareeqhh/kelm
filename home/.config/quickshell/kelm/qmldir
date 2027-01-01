@@ -5,3 +5,13 @@ singleton ActionReceipt 1.0 ActionReceipt.qml
 singleton ShellHooks 1.0 ShellHooks.qml
 singleton SysStats 1.0 SysStats.qml
 singleton BarRegistry 1.0 bar/BarRegistry.qml
+singleton ModalController 1.0 services/ModalController.qml
+singleton BlurController 1.0 services/BlurController.qml
+singleton GameModeService 1.0 services/GameModeService.qml
+singleton CaffeineService 1.0 services/CaffeineService.qml
+singleton AudioService 1.0 services/AudioService.qml
+singleton BrightnessService 1.0 services/BrightnessService.qml
+singleton NightLightService 1.0 services/NightLightService.qml
+singleton PowerProfileService 1.0 services/PowerProfileService.qml
+singleton NetworkService 1.0 services/NetworkService.qml
+singleton BluetoothService 1.0 services/BluetoothService.qml

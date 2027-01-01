@@ -57,7 +57,7 @@ Singleton {
         }
     }
 
-    // --- Event-driven PipeWire Privacy tracking (zero cam-watch, zero polling) ---
+    // --- Event-driven PipeWire Privacy tracking (native PipeWire, zero polling) ---
     readonly property var privacyState: {
         let screen = false;
         let camera = false;
@@ -198,15 +198,15 @@ Singleton {
     signal notificationHistoryRequested()
     signal powerMenuRequested()
 
-    property bool controlCenterAvailable: false
+    property bool controlCenterAvailable: true
     property bool launcherAvailable: false
     property bool notificationsAvailable: false
     property bool powerMenuAvailable: false
 
     function openControlCenter(layoutHint) {
-        controlCenterRequested(layoutHint || BarState.barStyle);
-        if (!controlCenterAvailable)
-            ActionReceipt.show("Control Center · Chat 4", "info");
+        const hint = layoutHint || BarState.barStyle;
+        controlCenterRequested(hint);
+        ModalController.toggleControlCenter(hint);
     }
 
     function openLauncher(modeHint) {

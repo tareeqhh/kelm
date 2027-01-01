@@ -38,6 +38,30 @@ PanelWindow {
     property bool _peekPopHovered: false
     property bool _batteryPopHovered: false
 
+    readonly property bool anyPopupOpen: peekOpen || monthOpen || batteryOpen
+
+    onAnyPopupOpenChanged: {
+        if (anyPopupOpen) {
+            const name = monthOpen ? "month" : (batteryOpen ? "battery" : "peek");
+            ModalController.notifyBarPopupOpened(name);
+        } else {
+            ModalController.notifyBarPopupsCleared();
+        }
+    }
+
+    Connections {
+        target: ModalController
+        function onBarPopupsCloseRequested() {
+            barWin.closeAllPopups();
+        }
+        function onBarPopupOpenRequested(popupName) {
+            barWin.closeAllPopups();
+            if (popupName === "month") barWin.monthOpen = true;
+            else if (popupName === "battery") barWin.batteryOpen = true;
+            else if (popupName === "peek") barWin.peekOpen = true;
+        }
+    }
+
     function closeAllPopups() {
         peekOpen = false;
         monthOpen = false;

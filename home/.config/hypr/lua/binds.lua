@@ -48,9 +48,12 @@ end
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
--- Session blur toggle (in-session kelm:bar / kelm:popup rules only; kelm:lock untouched)
+-- Chat 4 Shell IPC toggles (Control Center, BlurController two-phase handshake, GameMode)
+hl.bind(mainMod .. " + ALT + C", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call controlCenter toggle >/dev/null 2>&1 || true'"))
+hl.bind(mainMod .. " + ALT + G", hl.dsp.exec_cmd("sh -c 'command -v qs >/dev/null 2>&1 && qs -c kelm ipc call gamemode toggle >/dev/null 2>&1 || true'"))
 hl.bind(mainMod .. " + ALT + B", function()
-    if type(_G.kelm_set_session_blur) == "function" then
+    local rc = os.execute("qs -c kelm ipc call blur toggle >/dev/null 2>&1")
+    if not rc and type(_G.kelm_set_session_blur) == "function" then
         _G.kelm_set_session_blur(not _G.kelm_blur_enabled)
     end
 end)

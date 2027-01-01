@@ -48,6 +48,32 @@ PanelWindow {
     property bool _waycatPopHovered: false
     property bool _batteryPopHovered: false
 
+    readonly property bool anyPopupOpen: centerHoverOpen || monthOpen || waycatStatsOpen || musicCardOpen || batteryOpen
+
+    onAnyPopupOpenChanged: {
+        if (anyPopupOpen) {
+            const name = monthOpen ? "month" : (musicCardOpen ? "musicCard" : (waycatStatsOpen ? "waycatStats" : (batteryOpen ? "battery" : "centerHover")));
+            ModalController.notifyBarPopupOpened(name);
+        } else {
+            ModalController.notifyBarPopupsCleared();
+        }
+    }
+
+    Connections {
+        target: ModalController
+        function onBarPopupsCloseRequested() {
+            barWin.closeAllPopups();
+        }
+        function onBarPopupOpenRequested(popupName) {
+            barWin.closeAllPopups();
+            if (popupName === "month") barWin.monthOpen = true;
+            else if (popupName === "musicCard") barWin.musicCardOpen = true;
+            else if (popupName === "waycatStats") barWin.waycatStatsOpen = true;
+            else if (popupName === "battery") barWin.batteryOpen = true;
+            else if (popupName === "centerHover") barWin.centerHoverOpen = true;
+        }
+    }
+
     function closeAllPopups() {
         centerHoverOpen = false;
         monthOpen = false;

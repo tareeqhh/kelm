@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "bar"
+import "cc"
 
 ShellRoot {
     id: root
@@ -31,6 +32,11 @@ ShellRoot {
             required property var modelData
             screen: modelData
         }
+    }
+
+    // Mount lazy Control Center host (kelm:popup, 185ms teardown grace, HyprlandFocusGrab)
+    ControlCenterHost {
+        id: controlCenterHost
     }
 
     // --- Theme IPC (Chat 2 + Chat 3 ActionReceipt feedback) ---
@@ -81,6 +87,16 @@ ShellRoot {
             return "ok:" + (BarState.clockTestOverride || "live");
         }
 
+        function openPopup(popupName: string): string {
+            ModalController.requestBarPopup(popupName);
+            return "ok:" + popupName;
+        }
+
+        function closePopups(): string {
+            ModalController.requestBarPopup("");
+            return "ok";
+        }
+
         function status(): string {
             return JSON.stringify({
                 style: BarState.barStyle,
@@ -88,6 +104,10 @@ ShellRoot {
                 waycat_mode: BarState.waycatMode,
                 dnd: BarState.dnd,
                 blur_enabled: Theme.blurEnabled,
+                effective_blur: BlurController.effectiveBlur,
+                game_mode: GameModeService.active,
+                active_modal: ModalController.activeModal,
+                active_bar_popup: ModalController.activeBarPopup,
                 expansion_px: BarState.expansionPx,
                 workspace: ShellHooks.activeWorkspaceId,
                 battery_pct: ShellHooks.batteryInt,
@@ -143,22 +163,143 @@ ShellRoot {
         }
     }
 
-    // --- Reactive Blur surface hook ready for Chat 4 BlurController ---
+    // --- Chat 4: ModalController IPC ---
     IpcHandler {
-        target: "blur"
+        target: "modal"
 
-        function setSurface(enabled: bool): string {
-            Theme.blurEnabled = enabled;
-            return "ok:" + Theme.blurEnabled;
+        function close(): string {
+            return ModalController.close("ipc") ? "ok:closed" : "ok:none";
+        }
+
+        function status(): string {
+            return ModalController.statusJson();
         }
     }
 
-    // --- Clean minimal Chat 4 / 5 / 7 IPC stubs (zero crashes before those chats land) ---
+    // --- Chat 4: Control Center IPC ---
     IpcHandler {
         target: "controlCenter"
-        function toggle(): string { ShellHooks.openControlCenter(BarState.barStyle); return "stub:chat4"; }
+
+        function toggle(): string {
+            const opened = ModalController.toggleControlCenter(BarState.barStyle);
+            return opened ? ("ok:open:" + ModalController.activeLayout) : "ok:closed";
+        }
+
+        function open(layout: string): string {
+            ModalController.openControlCenter(layout || BarState.barStyle, "main");
+            return "ok:open:" + ModalController.activeLayout;
+        }
+
+        function close(): string {
+            ModalController.close("ipc");
+            return "ok:closed";
+        }
+
+        function setPage(page: string): string {
+            return "ok:" + ModalController.setControlCenterPage(page);
+        }
+
+        function status(): string {
+            return JSON.stringify({
+                open: ModalController.isControlCenterOpen,
+                loader_active: controlCenterHost.loaderActive,
+                layout: ModalController.activeLayout,
+                page: ModalController.controlCenterPage,
+                wifi: JSON.parse(NetworkService.statusJson()),
+                bt: JSON.parse(BluetoothService.statusJson()),
+                audio: JSON.parse(AudioService.statusJson()),
+                brightness: JSON.parse(BrightnessService.statusJson()),
+                power: JSON.parse(PowerProfileService.statusJson()),
+                nightlight: JSON.parse(NightLightService.statusJson()),
+                caffeine: JSON.parse(CaffeineService.statusJson()),
+                gamemode: JSON.parse(GameModeService.statusJson())
+            });
+        }
     }
 
+    // --- Chat 4: BlurController Two-Phase Handshake IPC ---
+    IpcHandler {
+        target: "blur"
+
+        function toggle(): string {
+            return "ok:" + BlurController.toggleUserBlur(false);
+        }
+
+        function set(enabled: bool): string {
+            return "ok:" + BlurController.setUserBlur(enabled, false);
+        }
+
+        function setSurface(enabled: bool): string {
+            return "ok:" + BlurController.setUserBlur(enabled, true);
+        }
+
+        function status(): string {
+            return BlurController.statusJson();
+        }
+    }
+
+    // --- Chat 4: GameMode IPC ---
+    IpcHandler {
+        target: "gamemode"
+
+        function toggle(): string {
+            return "ok:" + GameModeService.toggle(false);
+        }
+
+        function set(enabled: bool): string {
+            return "ok:" + GameModeService.setActive(enabled, false);
+        }
+
+        function status(): string {
+            return GameModeService.statusJson();
+        }
+    }
+
+    // --- Chat 4: Caffeine (systemd-inhibit) IPC ---
+    IpcHandler {
+        target: "caffeine"
+
+        function toggle(): string {
+            return "ok:" + CaffeineService.toggle(false);
+        }
+
+        function set(enabled: bool): string {
+            return "ok:" + CaffeineService.setActive(enabled, false);
+        }
+
+        function status(): string {
+            return CaffeineService.statusJson();
+        }
+    }
+
+    // --- Chat 4: Audio & Brightness IPC ---
+    IpcHandler {
+        target: "audio"
+
+        function setVolume(pct: int): string {
+            const applied = AudioService.setVolumePercent(pct);
+            return "ok:" + Math.round(applied * 100);
+        }
+
+        function status(): string {
+            return AudioService.statusJson();
+        }
+    }
+
+    IpcHandler {
+        target: "brightness"
+
+        function notify(): string {
+            BrightnessService.refresh();
+            return "ok";
+        }
+
+        function status(): string {
+            return BrightnessService.statusJson();
+        }
+    }
+
+    // --- Clean minimal Chat 5 / 7 IPC stubs ---
     IpcHandler {
         target: "launcher"
         function toggle(): string { ShellHooks.openLauncher("apps"); return "stub:chat5"; }

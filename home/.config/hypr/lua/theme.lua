@@ -1,22 +1,22 @@
--- kelm pure neutral obsidian fallback + Chat 2 generated theme boundary.
--- Runtime accent swaps never run a full compositor config reload; Chat 2 updates borders via:
+-- kelm Redesign v2 obsidian fallback (default: anime) + generated theme.lua boundary.
+-- Runtime theme/accent swaps never run hyprctl reload; kelm-theme updates borders live via:
 --   hyprctl eval 'hl.config({ general = { col = { active_border = "rgb(...)", inactive_border = "rgb(...)" } } })'
 
 local state_home = os.getenv("XDG_STATE_HOME") or ((os.getenv("HOME") or "") .. "/.local/state")
 local generated_path = state_home .. "/kelm/generated/theme.lua"
 
 local palette = {
-    surface_void    = "rgb(0C0C0C)",
-    surface_base    = "rgb(141414)",
-    surface_card    = "rgb(1C1C1C)",
-    surface_popup   = "rgb(242424)",
-    surface_hover   = "rgb(2C2C2C)",
-    border_subtle   = "rgb(303030)",
-    border_default  = "rgb(404040)",
-    border_strong   = "rgb(707070)",
-    accent_primary  = "rgb(D4D4D8)", -- default silver
-    accent_muted    = "rgb(2E2E32)",
-    accent_on       = "rgb(0C0C0C)",
+    surface_void    = "rgb(0A0B0E)",
+    surface_base    = "rgb(0A0B0E)",
+    surface_card    = "rgb(131418)",
+    surface_popup   = "rgb(1A1C22)",
+    surface_hover   = "rgb(1C2230)",
+    border_subtle   = "rgb(232838)",
+    border_default  = "rgb(343D54)",
+    border_strong   = "rgb(5C6275)",
+    accent_primary  = "rgb(89B4FA)", -- default anime periwinkle/sky-blue
+    accent_muted    = "rgb(1F293D)",
+    accent_on       = "rgb(0A0B0E)",
     semantic_ok     = "rgb(4CCCA4)",
     semantic_warn   = "rgb(E8AC4C)",
     semantic_danger = "rgb(F07070)",

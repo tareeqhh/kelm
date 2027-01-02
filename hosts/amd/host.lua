@@ -8,3 +8,16 @@ hl.monitor({
     position = "auto",
     scale    = 1,
 })
+
+-- Host-adaptive frosted blur tuned for smooth 60fps window motion on Radeon R4
+hl.config({
+    decoration = {
+        blur = {
+            enabled           = true,
+            passes            = 2,
+            size              = 5,
+            new_optimizations = true,
+            xray              = true,
+        },
+    },
+})

@@ -1,4 +1,6 @@
--- Window rules + all 6 locked layer blur namespaces (zero catch-all rule).
+-- Window rules + Redesign v2 layer rules across all 6 Quickshell namespaces.
+-- Separate permanent no_anim rules ensure BlurController toggling blur OFF never
+-- re-enables Hyprland layer animations on kelm:bar or kelm:popup.
 
 hl.window_rule({
     name           = "kelm-suppress-maximize",
@@ -40,55 +42,76 @@ hl.window_rule({
     center = true,
 })
 
--- 1. kelm:bar (blurred, xray = true, toggleable by BlurController)
+-- Permanent no_anim + dim_around=false guards on all 6 Quickshell namespaces
+hl.layer_rule({
+    name       = "kelm-layer-bar-noanim",
+    match      = { namespace = "^kelm:bar$" },
+    no_anim    = true,
+    dim_around = false,
+})
+
+hl.layer_rule({
+    name       = "kelm-layer-popup-noanim",
+    match      = { namespace = "^kelm:popup$" },
+    no_anim    = true,
+    dim_around = false,
+})
+
+-- 1. kelm:bar (frosted glass, xray = true, toggleable by BlurController)
 local bar_blur = hl.layer_rule({
-    name         = "kelm-layer-bar",
+    name         = "kelm-layer-bar-blur",
     match        = { namespace = "^kelm:bar$" },
     blur         = true,
     ignore_alpha = 0.05,
     xray         = true,
 })
 
--- 2. kelm:popup (blurred, xray = true, toggleable by BlurController)
+-- 2. kelm:popup (frosted glass, xray = true, toggleable by BlurController)
 local popup_blur = hl.layer_rule({
-    name         = "kelm-layer-popup",
+    name         = "kelm-layer-popup-blur",
     match        = { namespace = "^kelm:popup$" },
     blur         = true,
     ignore_alpha = 0.05,
     xray         = true,
 })
 
--- 3. kelm:notif (explicitly unblurred)
+-- 3. kelm:notif (unblurred + no_anim)
 hl.layer_rule({
-    name  = "kelm-layer-notif",
-    match = { namespace = "^kelm:notif$" },
-    blur  = false,
+    name       = "kelm-layer-notif",
+    match      = { namespace = "^kelm:notif$" },
+    blur       = false,
+    no_anim    = true,
+    dim_around = false,
 })
 
--- 4. kelm:osd (explicitly unblurred)
+-- 4. kelm:osd (unblurred + no_anim)
 hl.layer_rule({
-    name  = "kelm-layer-osd",
-    match = { namespace = "^kelm:osd$" },
-    blur  = false,
+    name       = "kelm-layer-osd",
+    match      = { namespace = "^kelm:osd$" },
+    blur       = false,
+    no_anim    = true,
+    dim_around = false,
 })
 
--- 5. kelm:lock (always blurred ON; intentionally excluded from toggle handles)
+-- 5. kelm:lock (dimmed lockscreen: never blurred + no_anim; excluded from BlurController)
 hl.layer_rule({
-    name         = "kelm-layer-lock",
-    match        = { namespace = "^kelm:lock$" },
-    blur         = true,
-    ignore_alpha = 0.0,
-    xray         = false,
+    name       = "kelm-layer-lock",
+    match      = { namespace = "^kelm:lock$" },
+    blur       = false,
+    no_anim    = true,
+    dim_around = false,
 })
 
--- 6. kelm:wallpaper (superseded by skwd-walld; hygiene rule keeps it unblurred)
+-- 6. kelm:polkit (1:1 pill/notch polkit: never blurred + no_anim; excluded from BlurController)
 hl.layer_rule({
-    name  = "kelm-layer-wallpaper",
-    match = { namespace = "^kelm:wallpaper$" },
-    blur  = false,
+    name       = "kelm-layer-polkit",
+    match      = { namespace = "^kelm:polkit$" },
+    blur       = false,
+    no_anim    = true,
+    dim_around = false,
 })
 
--- Exported handles for Chat 4 BlurController two-phase handshake.
+-- Exported handles for BlurController two-phase handshake (bar + popup only).
 _G.kelm_blur_enabled = true
 _G.kelm_layer_rules = {
     bar   = bar_blur,

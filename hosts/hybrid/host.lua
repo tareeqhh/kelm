@@ -9,3 +9,16 @@ hl.monitor({
     position = "auto",
     scale    = 1,
 })
+
+-- Host-adaptive frosted blur for Intel iGPU on 1080p
+hl.config({
+    decoration = {
+        blur = {
+            enabled           = true,
+            passes            = 3,
+            size              = 7,
+            new_optimizations = true,
+            xray              = true,
+        },
+    },
+})

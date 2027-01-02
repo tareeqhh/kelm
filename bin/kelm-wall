@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# kelm-wall — Headless awww wallpaper applier (380ms uniform fade) & 480x270 wallthumbs pre-cacher
+# Usage:
+#   kelm-wall apply <image-path>
+#   kelm-wall thumbs [dir-or-file]
+#   kelm-wall thumb-path <image-path>
+#   kelm-wall list [theme]
+#   kelm-wall restore [theme]
+
+set -euo pipefail
+
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+PICTURES_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}"
+
+WALL_ROOT="${KELM_WALL_DIR:-$PICTURES_DIR/Wallpapers}"
+THUMB_DIR="$CACHE_HOME/kelm/wallthumbs"
+STATE_FILE="$STATE_HOME/kelm/theme-state.json"
+GREETER_CACHE="/var/cache/kelm-greeter"
+
+die() {
+    printf 'kelm-wall: error: %s\n' "$*" >&2
+    exit 1
+}
+
+need_cmd() {
+    command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
+}
+
+usage() {
+    cat <<'USAGE'
+kelm-wall — Headless awww wallpaper pipeline & 480x270 wallthumbs pre-cacher
+
+Commands:
+  apply <image-path>         Apply wallpaper via awww (380ms fade @ 60fps), update theme-state & dynamic/adaptive matugen
+  thumbs [dir-or-file]       Generate missing 480x270 JPEG thumbnails in ~/.cache/kelm/wallthumbs/
+  thumb-path <image-path>    Print (and lazily generate if missing) the cached 480x270 thumbnail path
+  list [theme]               List wallpaper images for active or specified theme
+  restore [theme]            Re-apply last-selected wallpaper for active or specified theme
+USAGE
+}
+
+is_image_file() {
+    local lc="${1,,}"
+    case "$lc" in
+        *.jpg|*.jpeg|*.png|*.webp|*.bmp) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+thumb_key_for() {
+    local img_abs="$1"
+    local stat_meta
+    stat_meta="$(stat -c '%Y|%s' "$img_abs")"
+    printf '%s|%s' "$img_abs" "$stat_meta" | sha256sum | cut -c1-24
+}
+
+ensure_thumb() {
+    local img="$1"
+    [[ -r "$img" ]] || die "image not readable: $img"
+    need_cmd ffmpeg
+    mkdir -p "$THUMB_DIR"
+
+    local img_abs key out tmp
+    img_abs="$(realpath "$img")"
+    key="$(thumb_key_for "$img_abs")"
+    out="$THUMB_DIR/${key}.jpg"
+
+    if [[ -s "$out" ]]; then
+        printf '%s\n' "$out"
+        return 0
+    fi
+
+    tmp="$(mktemp "$THUMB_DIR/.thumb-${key}.XXXXXX.jpg")"
+    if ffmpeg -hide_banner -loglevel error -y -i "$img_abs" \
+        -frames:v 1 \
+        -vf "scale=480:270:force_original_aspect_ratio=increase:flags=lanczos,crop=480:270" \
+        -q:v 4 "$tmp" </dev/null; then
+        chmod 0644 "$tmp"
+        mv -f "$tmp" "$out"
+        printf '%s\n' "$out"
+    else
+        rm -f "$tmp"
+        die "failed to generate 480x270 thumbnail for: $img_abs"
+    fi
+}
+
+cmd_thumbs() {
+    local target="${1:-$WALL_ROOT}"
+    mkdir -p "$THUMB_DIR"
+
+    if [[ -f "$target" ]]; then
+        ensure_thumb "$target"
+        return 0
+    fi
+    [[ -d "$target" ]] || die "target path not found: $target"
+
+    local count=0
+    local f
+    while IFS= read -r -d '' f; do
+        is_image_file "$f" || continue
+        ensure_thumb "$f" >/dev/null
+        count=$((count + 1))
+    done < <(find "$target" -type f -print0 | sort -z)
+
+    printf 'kelm-wall: ensured %d thumbnails (480x270) in %s\n' "$count" "$THUMB_DIR"
+}
+
+cmd_thumb_path() {
+    local img="${1:-}"
+    [[ -n "$img" ]] || die "image path required"
+    ensure_thumb "$img"
+}
+
+cmd_apply() {
+    local img="${1:-}"
+    [[ -n "$img" ]] || die "wallpaper image path required"
+    [[ -r "$img" ]] || die "wallpaper image not readable: $img"
+    need_cmd awww
+
+    local img_abs
+    img_abs="$(realpath "$img")"
+
+    # Uniform 380ms crossfade at 60fps (zero directional/radial wipe)
+    awww img "$img_abs" \
+        --transition-type fade \
+        --transition-duration 0.38 \
+        --transition-fps 60
+
+    # Persist per-theme last-selected wallpaper & re-tint atomically if dynamic/adaptive
+    if command -v kelm-theme >/dev/null 2>&1; then
+        kelm-theme wallpaper "$img_abs"
+    elif [[ -x "$HOME/.local/bin/kelm-theme" ]]; then
+        "$HOME/.local/bin/kelm-theme" wallpaper "$img_abs"
+    fi
+
+    # Lazily warm the 480x270 cache entry for the applied wallpaper
+    if command -v ffmpeg >/dev/null 2>&1; then
+        ensure_thumb "$img_abs" >/dev/null 2>&1 || true
+    fi
+
+    # Optional non-interactive greeter sync when /var/cache/kelm-greeter is configured
+    if [[ -d "$GREETER_CACHE" ]]; then
+        if [[ "$EUID" -eq 0 ]]; then
+            kelm-theme sync-greeter "${SUDO_USER:-$USER}" >/dev/null 2>&1 || true
+        elif command -v sudo >/dev/null 2>&1; then
+            sudo -n kelm-theme sync-greeter "$USER" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    printf 'kelm-wall: applied %s (fade 380ms @ 60fps)\n' "$img_abs"
+}
+
+cmd_list() {
+    local theme="${1:-}"
+    if [[ -z "$theme" && -f "$STATE_FILE" ]] && command -v jq >/dev/null 2>&1; then
+        theme="$(jq -r '.active_theme // "anime"' "$STATE_FILE")"
+    fi
+    theme="${theme:-anime}"
+    local dir="$WALL_ROOT/$theme"
+    [[ -d "$dir" ]] || return 0
+    local f
+    while IFS= read -r -d '' f; do
+        is_image_file "$f" || continue
+        printf '%s\n' "$f"
+    done < <(find "$dir" -maxdepth 1 -type f -print0 | sort -z)
+}
+
+cmd_restore() {
+    local theme="${1:-}"
+    need_cmd jq
+    [[ -f "$STATE_FILE" ]] || die "theme-state.json not initialized yet"
+    if [[ -z "$theme" ]]; then
+        theme="$(jq -r '.active_theme // "anime"' "$STATE_FILE")"
+    fi
+    local wp
+    wp="$(jq -r --arg t "$theme" '.wallpapers[$t] // empty' "$STATE_FILE")"
+    [[ -n "$wp" && -r "$wp" ]] || die "no readable saved wallpaper for theme: $theme"
+    cmd_apply "$wp"
+}
+
+main() {
+    local sub="${1:-}"
+    case "$sub" in
+        apply)      shift; cmd_apply "$@" ;;
+        thumbs)     shift; cmd_thumbs "$@" ;;
+        thumb-path) shift; cmd_thumb_path "$@" ;;
+        list)       shift; cmd_list "$@" ;;
+        restore)    shift; cmd_restore "$@" ;;
+        -h|--help|"") usage ;;
+        *)
+            if [[ -f "$sub" ]]; then
+                cmd_apply "$sub"
+            else
+                die "unknown command or file: $sub (run kelm-wall --help)"
+            fi
+            ;;
+    esac
+}
+
+main "$@"

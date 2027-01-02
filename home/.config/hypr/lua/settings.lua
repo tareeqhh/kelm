@@ -1,4 +1,5 @@
--- Universal Hyprland 0.57+ settings shared across Host A and Host B.
+-- Universal Hyprland 0.57.2 settings shared across Host A and Host B.
+-- Host-adaptive blur overrides (passes/size) are applied afterward in lua/host.lua.
 
 hl.monitor({
     output   = "",
@@ -18,25 +19,27 @@ hl.config({
     },
 
     decoration = {
-        rounding         = 0,
+        -- 1-line revert to 0 if rejected live
+        rounding         = 6,
         rounding_power   = 2,
         active_opacity   = 1.0,
         inactive_opacity = 1.0,
+        dim_around       = 0.0,
 
         shadow = {
             enabled = false,
         },
 
-        -- Global blur stays permanently ON so `kelm:lock` blur never drops.
-        -- In-session blur toggles operate strictly on named layer_rule handles.
+        -- Frosted translucent blur (host-adaptive passes/size overridden in lua/host.lua).
+        -- In-session shell blur toggles operate strictly on named layer_rule handles in lua/rules.lua.
         blur = {
             enabled           = true,
-            size              = 4,
-            passes            = 1,
+            size              = 5,
+            passes            = 2,
             noise             = 0.0,
             vibrancy          = 0.0,
             new_optimizations = true,
-            xray              = false,
+            xray              = true,
         },
     },
 
@@ -45,7 +48,7 @@ hl.config({
     },
 
     dwindle = {
-        -- Note: dwindle.pseudotile was removed in Hyprland 0.57.2.
+        -- dwindle.pseudotile was removed in Hyprland 0.57.2
         preserve_split = true,
     },
 
@@ -54,7 +57,7 @@ hl.config({
         disable_splash_rendering   = true,
         force_default_wallpaper    = 0,
         allow_session_lock_restore = true,
-        session_lock_blur          = true,
+        session_lock_blur          = false,
         mouse_move_enables_dpms    = true,
         key_press_enables_dpms     = true,
         disable_autoreload         = false,
@@ -65,7 +68,7 @@ hl.config({
     },
 
     debug = {
-        -- Confirmed path in Hyprland 0.57.2 (misc.vfr does not exist).
+        -- Confirmed path in Hyprland 0.57.2 (misc.vfr does not exist)
         vfr = true,
     },
 

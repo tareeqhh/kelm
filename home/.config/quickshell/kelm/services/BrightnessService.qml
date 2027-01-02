@@ -15,8 +15,23 @@ Singleton {
     property int currentRaw: 0
     property int maxRaw: 100
     property int percent: 100
-    property int _pendingPct: -1
+    property bool ramping: false
     property bool _probed: false
+
+    // Smooth ~120ms ramp state (6 steps x 20ms = 120ms; zero idle timers when settled)
+    readonly property int rampSteps: 6
+    readonly property int rampStepIntervalMs: 20
+    property real _rampStartPct: 100
+    property real _rampCurrentPct: 100
+    property real _rampTargetPct: 100
+    property int  _rampStepIndex: 0
+    property int  _lastWrittenPct: -1
+    property int  _queuedPct: -1
+
+    Component.onCompleted: {
+        // Single one-shot probe at startup (zero idle polling) so first hotkey ramps from live hardware %
+        refresh();
+    }
 
     function refresh() {
         if (!probeProc.running)
@@ -26,38 +41,103 @@ Singleton {
     function setPercent(pct) {
         const clamped = Math.max(2, Math.min(100, Math.round(Number(pct) || 2)));
         percent = clamped;
-        _pendingPct = clamped;
-        if (!writable) {
+        if (!available || !writable)
+            return clamped;
+
+        if (!_probed) {
+            _rampCurrentPct = clamped;
+            _rampTargetPct = clamped;
+            _dispatchWrite(clamped);
             return clamped;
         }
-        writeDebounce.restart();
+
+        const startVal = ramping ? _rampCurrentPct : (_lastWrittenPct >= 0 ? _lastWrittenPct : _rampCurrentPct);
+        if (Math.round(startVal) === clamped) {
+            rampTimer.stop();
+            ramping = false;
+            _rampCurrentPct = clamped;
+            _rampTargetPct = clamped;
+            _dispatchWrite(clamped);
+            return clamped;
+        }
+
+        // Clean cancellation & retargeting on rapid key holds / slider drags
+        _rampStartPct = startVal;
+        _rampTargetPct = clamped;
+        _rampStepIndex = 0;
+        ramping = true;
+        rampTimer.restart();
+        _advanceRampStep();
         return clamped;
     }
 
     function stepPercent(delta) {
-        return setPercent(percent + delta);
+        const base = available ? (ramping ? Math.round(_rampTargetPct) : percent) : percent;
+        return setPercent(base + Number(delta || 0));
+    }
+
+    function _advanceRampStep() {
+        if (!ramping)
+            return;
+
+        _rampStepIndex += 1;
+        const t = Math.min(1.0, _rampStepIndex / rampSteps);
+        // Smooth ease-out quadratic interpolation over ~120ms
+        const eased = 1.0 - (1.0 - t) * (1.0 - t);
+        const nextFloat = _rampStartPct + (_rampTargetPct - _rampStartPct) * eased;
+        const nextInt = Math.max(2, Math.min(100, Math.round(nextFloat)));
+        _rampCurrentPct = nextFloat;
+
+        if (nextInt !== _lastWrittenPct || t >= 1.0)
+            _dispatchWrite(nextInt);
+
+        if (_rampStepIndex >= rampSteps) {
+            rampTimer.stop();
+            ramping = false;
+            _rampCurrentPct = _rampTargetPct;
+            if (Math.round(_rampTargetPct) !== _lastWrittenPct)
+                _dispatchWrite(Math.round(_rampTargetPct));
+        }
+    }
+
+    function _dispatchWrite(targetPct) {
+        const val = Math.max(2, Math.min(100, Math.round(targetPct)));
+        if (writeProc.running) {
+            _queuedPct = val;
+            return;
+        }
+        _lastWrittenPct = val;
+        if (root.hasBrightnessctl) {
+            writeProc.command = ["brightnessctl", "-c", "backlight", "-e4", "-n2", "-q", "set", val + "%"];
+            writeProc.running = true;
+        } else if (root.writable && root.deviceName.length > 0 && root.maxRaw > 0) {
+            const rawVal = Math.max(1, Math.round((val / 100.0) * root.maxRaw));
+            writeProc.command = ["sh", "-c", "printf '%s' \"$1\" > \"/sys/class/backlight/$2/brightness\"", "--", String(rawVal), root.deviceName];
+            writeProc.running = true;
+        }
     }
 
     Timer {
-        id: writeDebounce
-        interval: 70
-        repeat: false
+        id: rampTimer
+        interval: root.rampStepIntervalMs
+        repeat: true
         running: false
-        onTriggered: {
-            if (root._pendingPct < 0)
-                return;
-            const target = root._pendingPct;
-            root._pendingPct = -1;
-            if (root.hasBrightnessctl) {
-                Quickshell.execDetached(["brightnessctl", "-c", "backlight", "-e4", "-n2", "set", target + "%"]);
-            } else if (root.writable && root.deviceName.length > 0 && root.maxRaw > 0) {
-                const rawVal = Math.max(1, Math.round((target / 100.0) * root.maxRaw));
-                Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" > \"/sys/class/backlight/$2/brightness\"", "--", String(rawVal), root.deviceName]);
+        onTriggered: root._advanceRampStep()
+    }
+
+    Process {
+        id: writeProc
+        onExited: (exitCode, exitStatus) => {
+            if (root._queuedPct >= 0) {
+                const next = root._queuedPct;
+                root._queuedPct = -1;
+                if (next !== root._lastWrittenPct)
+                    root._dispatchWrite(next);
             }
         }
     }
 
-    // One-shot backlight probe (triggered on Control Center open or hotkey IPC; zero idle polling)
+    // One-shot backlight probe (zero idle polling)
     Process {
         id: probeProc
         command: [
@@ -79,6 +159,8 @@ Singleton {
                     root.available = false;
                     root.writable = false;
                     root.deviceName = "";
+                    rampTimer.stop();
+                    root.ramping = false;
                     return;
                 }
                 root.deviceName = parts[0];
@@ -87,7 +169,13 @@ Singleton {
                 root.hasBrightnessctl = (parts[3] === "1");
                 root.writable = (parts[4] === "1");
                 root.available = true;
-                root.percent = Math.max(1, Math.min(100, Math.round((root.currentRaw / root.maxRaw) * 100)));
+                const observed = Math.max(2, Math.min(100, Math.round((root.currentRaw / root.maxRaw) * 100)));
+                if (!root.ramping) {
+                    root.percent = observed;
+                    root._rampCurrentPct = observed;
+                    root._rampTargetPct = observed;
+                    root._lastWrittenPct = observed;
+                }
             }
         }
     }
@@ -98,7 +186,9 @@ Singleton {
             writable: writable,
             has_brightnessctl: hasBrightnessctl,
             device: deviceName,
-            percent: percent
+            percent: percent,
+            ramping: ramping,
+            ramp_ms: rampSteps * rampStepIntervalMs
         });
     }
 }

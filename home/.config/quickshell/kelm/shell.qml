@@ -14,6 +14,7 @@ ShellRoot {
     Component.onCompleted: {
         // Strict zero-inotify contract: reloads happen strictly via IPC.
         Quickshell.watchFiles = false;
+        BrightnessService.refresh();
     }
 
     Connections {
@@ -300,8 +301,35 @@ ShellRoot {
             return "ok";
         }
 
+        function set(pct: int): string {
+            return "ok:" + BrightnessService.setPercent(pct);
+        }
+
+        function step(delta: int): string {
+            return "ok:" + BrightnessService.stepPercent(delta);
+        }
+
         function status(): string {
             return BrightnessService.statusJson();
+        }
+    }
+
+    IpcHandler {
+        target: "scale"
+
+        function status(): string {
+            return JSON.stringify({
+                screen_width: UiScale.screenWidth,
+                screen_height: UiScale.screenHeight,
+                compact: UiScale.isCompact,
+                bar_height: UiScale.barHeight,
+                collapsed_pill_width: UiScale.collapsedPillWidth,
+                top_gap: UiScale.topGap,
+                orbit_diameter: UiScale.orbitDiameter,
+                cc_size: [UiScale.ccWidth, UiScale.ccHeight],
+                launcher_size: [UiScale.launcherWidth, UiScale.launcherHeight],
+                picker_size: [UiScale.pickerWidth, UiScale.pickerHeight]
+            });
         }
     }
 
